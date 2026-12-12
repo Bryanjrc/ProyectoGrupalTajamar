@@ -1,0 +1,429 @@
+"""Reglas de negocio de calendario, conferencias y hackathons."""
+
+import calendar
+from datetime import date, datetime, time
+from typing import List, Optional
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.db.models import (
+    AsistenteConferencia,
+    EstadoEvento,
+    EstadoGrupo,
+    EstadoMiembro,
+    EtiquetaGrupo,
+    Evento,
+    GrupoHackathon,
+    MiembroGrupoHackathon,
+    TipoEvento,
+    ahora_bd,
+)
+from app.schemas.auth import TokenPayload
+from app.schemas.eventos import EventoCreate, EventoOut, GrupoCreate, GrupoHackathonOut
+from app.services.comunes import bloqueo_actualizacion, normalizar_datetime, usuario_basico
+
+
+def _opciones_evento():
+    return (
+        joinedload(Evento.etiqueta),
+        selectinload(Evento.asistentes).joinedload(AsistenteConferencia.curso_usuario),
+        selectinload(Evento.grupos)
+        .selectinload(GrupoHackathon.miembros)
+        .joinedload(MiembroGrupoHackathon.curso_usuario),
+    )
+
+
+def _grupo_out(grupo: GrupoHackathon, id_curso_tajamar: int) -> GrupoHackathonOut:
+    activos = [m for m in grupo.miembros if m.estado_miembro == EstadoMiembro.ACTIVO]
+    plazas_ocupadas = len(activos)
+    completo = plazas_ocupadas >= grupo.max_miembros
+    es_miembro = any(m.id_curso_tajamar == id_curso_tajamar for m in activos)
+
+    # Privacidad: un grupo lleno oculta a sus integrantes a quien no pertenece.
+    if completo and not es_miembro:
+        miembros = []
+    else:
+        miembros = [usuario_basico(m.curso_usuario) for m in activos]
+
+    return GrupoHackathonOut(
+        id_grupo=grupo.id_grupo,
+        id_evento=grupo.id_evento,
+        nombre_grupo=grupo.nombre_grupo,
+        creador_id_cursos_tajamar=grupo.creador_id_curso_tajamar,
+        max_miembros=grupo.max_miembros,
+        plazas_ocupadas=plazas_ocupadas,
+        grupo_completo=completo,
+        es_miembro=es_miembro,
+        miembros=miembros,
+    )
+
+
+def _evento_out(evento: Evento, id_curso_tajamar: int) -> EventoOut:
+    if evento.tipo_evento == TipoEvento.CONFERENCIA:
+        asistentes = [usuario_basico(a.curso_usuario) for a in evento.asistentes]
+        return EventoOut(
+            id_evento=evento.id_evento,
+            titulo=evento.titulo,
+            descripcion=evento.descripcion,
+            tipo_evento=TipoEvento.CONFERENCIA,
+            id_etiqueta=evento.id_etiqueta,
+            nombre_etiqueta=evento.etiqueta.nombre_etiqueta,
+            fecha_inicio=evento.fecha_inicio,
+            fecha_fin=evento.fecha_fin,
+            ubicacion=evento.ubicacion,
+            estado=evento.estado,
+            total_asistentes=len(asistentes),
+            usuario_inscrito=any(
+                a.id_curso_tajamar == id_curso_tajamar for a in evento.asistentes
+            ),
+            asistentes=asistentes,
+            grupos=[],
+        )
+
+    grupos = [
+        _grupo_out(grupo, id_curso_tajamar)
+        for grupo in evento.grupos
+        if grupo.estado == EstadoGrupo.ACTIVO
+    ]
+    return EventoOut(
+        id_evento=evento.id_evento,
+        titulo=evento.titulo,
+        descripcion=evento.descripcion,
+        tipo_evento=TipoEvento.HACKATHON,
+        id_etiqueta=evento.id_etiqueta,
+        nombre_etiqueta=evento.etiqueta.nombre_etiqueta,
+        fecha_inicio=evento.fecha_inicio,
+        fecha_fin=evento.fecha_fin,
+        ubicacion=evento.ubicacion,
+        estado=evento.estado,
+        total_asistentes=None,
+        usuario_inscrito=False,
+        asistentes=[],
+        grupos=grupos,
+    )
+
+
+def _cargar_evento(db: Session, id_evento: int) -> Evento:
+    evento = db.scalar(
+        select(Evento)
+        .options(*_opciones_evento())
+        .where(Evento.id_evento == id_evento)
+        .execution_options(populate_existing=True)
+    )
+    if evento is None:
+        raise NotFoundError("El evento indicado no existe.")
+    return evento
+
+
+def _bloquear_evento(db: Session, id_evento: int) -> Evento:
+    stmt = bloqueo_actualizacion(
+        select(Evento).where(Evento.id_evento == id_evento), Evento, db
+    )
+    evento = db.scalar(stmt)
+    if evento is None:
+        raise NotFoundError("El evento indicado no existe.")
+    return evento
+
+
+def _cargar_grupo(db: Session, id_grupo: int) -> GrupoHackathon:
+    grupo = db.scalar(
+        select(GrupoHackathon)
+        .options(
+            joinedload(GrupoHackathon.evento),
+            selectinload(GrupoHackathon.miembros).joinedload(
+                MiembroGrupoHackathon.curso_usuario
+            ),
+        )
+        .where(GrupoHackathon.id_grupo == id_grupo)
+        .execution_options(populate_existing=True)
+    )
+    if grupo is None:
+        raise NotFoundError("El grupo indicado no existe.")
+    return grupo
+
+
+def _pertenece_a_grupo_activo(
+    db: Session, id_curso_tajamar: int, id_evento: int, excluir_grupo: Optional[int] = None
+) -> Optional[int]:
+    stmt = (
+        select(GrupoHackathon.id_grupo)
+        .join(
+            MiembroGrupoHackathon,
+            MiembroGrupoHackathon.id_grupo == GrupoHackathon.id_grupo,
+        )
+        .where(
+            MiembroGrupoHackathon.id_curso_tajamar == id_curso_tajamar,
+            MiembroGrupoHackathon.estado_miembro == EstadoMiembro.ACTIVO,
+            GrupoHackathon.id_evento == id_evento,
+            GrupoHackathon.estado == EstadoGrupo.ACTIVO,
+        )
+    )
+    if excluir_grupo is not None:
+        stmt = stmt.where(GrupoHackathon.id_grupo != excluir_grupo)
+    return db.scalar(stmt)
+
+
+def listar_eventos(
+    db: Session,
+    sesion: TokenPayload,
+    *,
+    q: Optional[str] = None,
+    tipo_evento: Optional[str] = None,
+    id_etiqueta: Optional[int] = None,
+    fecha_desde: Optional[date] = None,
+    fecha_hasta: Optional[date] = None,
+    mes: Optional[str] = None,
+) -> List[EventoOut]:
+    stmt = (
+        select(Evento)
+        .options(*_opciones_evento())
+        .where(Evento.estado == EstadoEvento.ACTIVO)
+    )
+
+    if q:
+        patron = f"%{q.strip()}%"
+        stmt = stmt.where(
+            Evento.titulo.ilike(patron) | Evento.descripcion.ilike(patron)
+        )
+    if tipo_evento:
+        if tipo_evento not in (TipoEvento.CONFERENCIA, TipoEvento.HACKATHON):
+            raise BadRequestError("El tipo de evento debe ser CONFERENCIA o HACKATHON.")
+        stmt = stmt.where(Evento.tipo_evento == tipo_evento)
+    if id_etiqueta is not None:
+        stmt = stmt.where(Evento.id_etiqueta == id_etiqueta)
+
+    if mes:
+        try:
+            anio, numero_mes = (int(parte) for parte in mes.split("-"))
+            primer_dia = date(anio, numero_mes, 1)
+        except (ValueError, TypeError) as exc:
+            raise BadRequestError("El parámetro 'mes' debe tener el formato YYYY-MM.") from exc
+        ultimo_dia = date(
+            anio, numero_mes, calendar.monthrange(anio, numero_mes)[1]
+        )
+        fecha_desde = primer_dia
+        fecha_hasta = ultimo_dia
+
+    if fecha_desde is not None:
+        inicio = datetime.combine(fecha_desde, time.min)
+        stmt = stmt.where(Evento.fecha_fin >= inicio)
+    if fecha_hasta is not None:
+        fin = datetime.combine(fecha_hasta, time.max)
+        stmt = stmt.where(Evento.fecha_inicio <= fin)
+
+    eventos = db.scalars(stmt.order_by(Evento.fecha_inicio.asc(), Evento.id_evento.asc())).unique().all()
+    return [_evento_out(evento, sesion.id_cursos_tajamar) for evento in eventos]
+
+
+def listar_etiquetas(db: Session) -> List[EtiquetaGrupo]:
+    return list(db.scalars(select(EtiquetaGrupo).order_by(EtiquetaGrupo.id_etiqueta.asc())).all())
+
+
+def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> EventoOut:
+    inicio = normalizar_datetime(datos.fecha_inicio)
+    fin = normalizar_datetime(datos.fecha_fin)
+    if inicio is None or fin is None or fin <= inicio:
+        raise BadRequestError("La fecha de fin debe ser posterior a la fecha de inicio.")
+
+    etiqueta = db.get(EtiquetaGrupo, datos.id_etiqueta)
+    if etiqueta is None:
+        raise BadRequestError("La etiqueta indicada no existe.")
+
+    titulo = datos.titulo.strip()
+    if not titulo:
+        raise BadRequestError("El título del evento no puede estar vacío.")
+
+    evento = Evento(
+        titulo=titulo,
+        descripcion=datos.descripcion,
+        tipo_evento=datos.tipo_evento,
+        id_etiqueta=datos.id_etiqueta,
+        fecha_inicio=inicio,
+        fecha_fin=fin,
+        ubicacion=datos.ubicacion,
+        estado=EstadoEvento.ACTIVO,
+        creado_por_id_curso_tajamar=sesion.id_cursos_tajamar,
+        fecha_creacion=ahora_bd(),
+    )
+    db.add(evento)
+    db.commit()
+    return _evento_out(_cargar_evento(db, evento.id_evento), sesion.id_cursos_tajamar)
+
+
+def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:
+    return _evento_out(_cargar_evento(db, id_evento), sesion.id_cursos_tajamar)
+
+
+def inscribirse_conferencia(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:
+    evento = _bloquear_evento(db, id_evento)
+    if evento.tipo_evento != TipoEvento.CONFERENCIA:
+        raise BadRequestError("Solo es posible inscribirse directamente a una CONFERENCIA.")
+    if evento.estado != EstadoEvento.ACTIVO:
+        raise BadRequestError("El evento no está activo.")
+
+    ya_inscrito = db.scalar(
+        select(AsistenteConferencia).where(
+            AsistenteConferencia.id_evento == id_evento,
+            AsistenteConferencia.id_curso_tajamar == sesion.id_cursos_tajamar,
+        )
+    )
+    if ya_inscrito is not None:
+        raise ConflictError("Ya estás inscrito en esta conferencia.")
+
+    db.add(
+        AsistenteConferencia(
+            id_evento=id_evento,
+            id_curso_tajamar=sesion.id_cursos_tajamar,
+            fecha_inscripcion=ahora_bd(),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("Ya estás inscrito en esta conferencia.") from exc
+
+    return _evento_out(_cargar_evento(db, id_evento), sesion.id_cursos_tajamar)
+
+
+def cancelar_inscripcion(db: Session, sesion: TokenPayload, id_evento: int) -> None:
+    evento = _bloquear_evento(db, id_evento)
+    if evento.tipo_evento != TipoEvento.CONFERENCIA:
+        raise BadRequestError("Solo es posible cancelar la asistencia a una CONFERENCIA.")
+
+    inscripcion = db.scalar(
+        select(AsistenteConferencia).where(
+            AsistenteConferencia.id_evento == id_evento,
+            AsistenteConferencia.id_curso_tajamar == sesion.id_cursos_tajamar,
+        )
+    )
+    if inscripcion is None:
+        raise NotFoundError("No estás inscrito en esta conferencia.")
+
+    db.delete(inscripcion)
+    db.commit()
+
+
+def crear_grupo(
+    db: Session, sesion: TokenPayload, id_evento: int, datos: GrupoCreate
+) -> GrupoHackathonOut:
+    evento = _bloquear_evento(db, id_evento)
+    if evento.tipo_evento != TipoEvento.HACKATHON:
+        raise BadRequestError("Solo se pueden crear grupos en un HACKATHON.")
+    if evento.estado != EstadoEvento.ACTIVO:
+        raise BadRequestError("El hackathon no está activo.")
+
+    if _pertenece_a_grupo_activo(db, sesion.id_cursos_tajamar, id_evento) is not None:
+        raise ConflictError("Ya perteneces a un grupo activo en este hackathon.")
+
+    nombre = datos.nombre_grupo.strip()
+    if not nombre:
+        raise BadRequestError("El nombre del grupo no puede estar vacío.")
+
+    grupo = GrupoHackathon(
+        id_evento=id_evento,
+        nombre_grupo=nombre,
+        creador_id_curso_tajamar=sesion.id_cursos_tajamar,
+        max_miembros=4,
+        estado=EstadoGrupo.ACTIVO,
+        fecha_creacion=ahora_bd(),
+    )
+    db.add(grupo)
+    db.flush()
+    db.add(
+        MiembroGrupoHackathon(
+            id_grupo=grupo.id_grupo,
+            id_curso_tajamar=sesion.id_cursos_tajamar,
+            estado_miembro=EstadoMiembro.ACTIVO,
+            fecha_union=ahora_bd(),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("Ya perteneces a un grupo activo en este hackathon.") from exc
+
+    return _grupo_out(_cargar_grupo(db, grupo.id_grupo), sesion.id_cursos_tajamar)
+
+
+def unirse_grupo(db: Session, sesion: TokenPayload, id_grupo: int) -> GrupoHackathonOut:
+    id_evento = db.scalar(
+        select(GrupoHackathon.id_evento).where(GrupoHackathon.id_grupo == id_grupo)
+    )
+    if id_evento is None:
+        raise NotFoundError("El grupo indicado no existe.")
+
+    _bloquear_evento(db, id_evento)
+    grupo = _cargar_grupo(db, id_grupo)
+
+    if grupo.estado != EstadoGrupo.ACTIVO:
+        raise ConflictError("El grupo ya no está activo.")
+    if grupo.evento.tipo_evento != TipoEvento.HACKATHON:
+        raise BadRequestError("El grupo no pertenece a un HACKATHON.")
+    if grupo.evento.estado != EstadoEvento.ACTIVO:
+        raise ConflictError("El hackathon ya no está activo.")
+
+    if any(
+        m.id_curso_tajamar == sesion.id_cursos_tajamar
+        and m.estado_miembro == EstadoMiembro.ACTIVO
+        for m in grupo.miembros
+    ):
+        raise ConflictError("Ya perteneces a este grupo.")
+
+    if _pertenece_a_grupo_activo(
+        db, sesion.id_cursos_tajamar, id_evento, excluir_grupo=id_grupo
+    ) is not None:
+        raise ConflictError("Ya perteneces a otro grupo activo en este hackathon.")
+
+    activos = sum(1 for m in grupo.miembros if m.estado_miembro == EstadoMiembro.ACTIVO)
+    if activos >= grupo.max_miembros:
+        raise ConflictError("El grupo ya está completo (máximo 4 miembros).")
+
+    db.add(
+        MiembroGrupoHackathon(
+            id_grupo=id_grupo,
+            id_curso_tajamar=sesion.id_cursos_tajamar,
+            estado_miembro=EstadoMiembro.ACTIVO,
+            fecha_union=ahora_bd(),
+        )
+    )
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ConflictError("Ya perteneces a un grupo activo en este hackathon.") from exc
+
+    return _grupo_out(_cargar_grupo(db, id_grupo), sesion.id_cursos_tajamar)
+
+
+def salir_grupo(db: Session, sesion: TokenPayload, id_grupo: int) -> GrupoHackathonOut:
+    id_evento = db.scalar(
+        select(GrupoHackathon.id_evento).where(GrupoHackathon.id_grupo == id_grupo)
+    )
+    if id_evento is None:
+        raise NotFoundError("El grupo indicado no existe.")
+
+    _bloquear_evento(db, id_evento)
+    grupo = _cargar_grupo(db, id_grupo)
+
+    membresia = next(
+        (
+            m
+            for m in grupo.miembros
+            if m.id_curso_tajamar == sesion.id_cursos_tajamar
+            and m.estado_miembro == EstadoMiembro.ACTIVO
+        ),
+        None,
+    )
+    if membresia is None:
+        raise BadRequestError("No perteneces a este grupo.")
+
+    membresia.estado_miembro = EstadoMiembro.SALIO
+    membresia.fecha_salida = ahora_bd()
+    db.commit()
+
+    return _grupo_out(_cargar_grupo(db, id_grupo), sesion.id_cursos_tajamar)
