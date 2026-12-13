@@ -1,0 +1,285 @@
+.td-back {
+  margin-bottom: 14px;
+}
+
+.td-card {
+  overflow: hidden;
+}
+
+.td-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 24px;
+}
+
+.td-driver {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.td-driver h1 {
+  font-size: 21px;
+}
+
+.td-badges {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.td-map {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.td-body {
+  padding: 20px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.td-route {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 14px;
+}
+
+.td-route-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.td-route-item div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.td-route-item small {
+  color: var(--muted);
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.td-route-item strong {
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.td-route-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 2px currentColor;
+  flex: none;
+}
+
+.td-route-dot--origin {
+  color: var(--brand);
+  background: var(--brand);
+}
+
+.td-route-dot--dest {
+  color: var(--accent);
+  background: var(--accent);
+}
+
+.td-route-line {
+  width: 2px;
+  height: 16px;
+  margin: 3px 0 3px 5px;
+  background: repeating-linear-gradient(to bottom, var(--line-strong) 0 3px, transparent 3px 6px);
+}
+
+.td-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.td-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.td-detail > span {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.td-detail div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.td-detail small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.td-detail strong {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.td-event,
+.td-rules {
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.td-event {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.td-rules {
+  padding: 12px 14px;
+  border-left: 3px solid var(--brand);
+}
+
+.td-rules h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14.5px;
+  margin-bottom: 5px;
+}
+
+.td-rules p {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  white-space: pre-line;
+}
+
+.td-members {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.td-members header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.td-members h2 {
+  font-size: 16px;
+}
+
+.td-seats {
+  display: flex;
+  gap: 4px;
+}
+
+.td-seats span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-3);
+  border-radius: 4px;
+}
+
+.td-seats span.is-free {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.td-passengers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.td-passenger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--brand-softer);
+  border-radius: 10px;
+  padding: 7px;
+}
+
+.td-passenger > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.td-passenger strong,
+.td-passenger small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.td-passenger strong {
+  font-size: 12.5px;
+}
+
+.td-passenger small {
+  color: var(--muted);
+}
+
+.td-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (max-width: 620px) {
+  .td-head {
+    align-items: flex-start;
+  }
+
+  .td-badges {
+    max-width: 130px;
+  }
+
+  .td-details,
+  .td-passengers {
+    grid-template-columns: 1fr;
+  }
+
+  .td-head,
+  .td-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

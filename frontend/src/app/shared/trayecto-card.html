@@ -1,0 +1,130 @@
+<article class="tr card card--hover">
+  <header class="tr__head">
+    <div class="tr__driver">
+      <span class="avatar" [style.background]="colorAvatar(trayecto().conductor.id_cursos_tajamar)">
+        {{ iniciales(trayecto().conductor.nombre, trayecto().conductor.apellidos) }}
+      </span>
+      <div class="tr__driver-info">
+        <strong>{{ nombreCompleto(trayecto().conductor) }}</strong>
+        <span class="muted small">{{ trayecto().conductor.codigo_curso }} · Conductor</span>
+      </div>
+    </div>
+    <div class="tr__badges">
+      <span class="badge" [class.badge--amber]="trayecto().tipo_trayecto === 'EVENTO'" [class.badge--teal]="trayecto().tipo_trayecto === 'RECURRENTE'">
+        {{ tipoLabel() }}
+      </span>
+      @if (trayecto().divide_gastos) {
+        <span class="badge badge--green"><app-icon name="wallet" [size]="12" />Gastos compartidos</span>
+      }
+      @if (trayecto().estado_administrativo !== 'ACTIVO') {
+        <span class="badge badge--red">{{ trayecto().estado_administrativo === 'CANCELADO' ? 'Cancelado' : trayecto().estado_administrativo }}</span>
+      }
+    </div>
+  </header>
+
+  <div class="tr__route">
+    <div class="tr__point">
+      <span class="tr__dot tr__dot--o"></span>
+      <div class="tr__point-text">
+        <span class="tr__label">Origen</span>
+        <strong>{{ trayecto().origen.direccion_texto }}</strong>
+      </div>
+    </div>
+    <div class="tr__rail"></div>
+    <div class="tr__point">
+      <span class="tr__dot tr__dot--d"></span>
+      <div class="tr__point-text">
+        <span class="tr__label">Destino</span>
+        <strong>{{ trayecto().destino.direccion_texto }}</strong>
+      </div>
+    </div>
+  </div>
+
+  @if (trayecto().titulo_evento) {
+    <div class="tr__event">
+      <app-icon name="calendar" [size]="14" />
+      Asociado a <strong>{{ trayecto().titulo_evento }}</strong>
+    </div>
+  }
+
+  <div class="tr__meta">
+    <span><app-icon name="clock" [size]="15" />{{ salida() }}@if (trayecto().fecha_hora_regreso) { <em> · vuelta {{ horaRegreso() }}</em> }</span>
+    <span><app-icon name="compass" [size]="15" />{{ modalidadLabel() }}</span>
+    @if (trayecto().dias_recurrencia.length) {
+      <span><app-icon name="calendar" [size]="15" />{{ diasTexto() }}</span>
+    }
+  </div>
+
+  @if (trayecto().descripcion_reglas) {
+    <p class="tr__rules">{{ trayecto().descripcion_reglas }}</p>
+  }
+
+  <footer class="tr__foot">
+    <div class="tr__seats">
+      <span class="tr__seats-dots">
+        @for (p of plazasArray(); track $index) {
+          <span class="tr__seat" [class.tr__seat--free]="$index < trayecto().plazas_disponibles"></span>
+        }
+      </span>
+      <span class="small">
+        <strong>{{ trayecto().plazas_disponibles }}</strong> de {{ trayecto().plazas_totales }}
+        {{ trayecto().plazas_disponibles === 1 ? 'plaza libre' : 'plazas libres' }}
+      </span>
+    </div>
+    <div class="tr__actions">
+      <a class="btn btn--ghost btn--sm" [routerLink]="['/trayectos', trayecto().id_trayecto]">
+        Ver detalle <app-icon name="arrow-right" [size]="14" />
+      </a>
+      @if (modo() === 'tablon') {
+        @if (esConductor()) {
+          <span class="badge badge--dark">Tu trayecto</span>
+        } @else if (trayecto().estado_administrativo === 'ACTIVO' && trayecto().plazas_disponibles > 0) {
+          <button type="button" class="btn btn--primary btn--sm" (click)="unirse.emit()">
+            Unirme <app-icon name="check" [size]="14" />
+          </button>
+        }
+      } @else {
+        @if (esConductor()) {
+          <span class="badge badge--teal">Conductor</span>
+        } @else if (esPasajero()) {
+          <span class="badge badge--blue">Pasajero</span>
+        }
+      }
+    </div>
+  </footer>
+
+  @if (detalle(); as d) {
+    <div class="tr__passengers">
+      <span class="tr__passengers-title">
+        <app-icon name="users" [size]="14" /> Pasajeros unidos ({{ d.pasajeros_unidos.length }})
+      </span>
+      @if (d.pasajeros_unidos.length) {
+        <div class="tr__passengers-list">
+          @for (p of d.pasajeros_unidos; track p.id_cursos_tajamar) {
+            <span class="tr__passenger">
+              <span class="avatar avatar--sm" [style.background]="colorAvatar(p.id_cursos_tajamar)">
+                {{ iniciales(p.nombre, p.apellidos) }}
+              </span>
+              {{ p.nombre }} {{ p.apellidos }}
+            </span>
+          }
+        </div>
+      } @else {
+        <span class="small muted">Aún no hay pasajeros. ¡Comparte el trayecto!</span>
+      }
+    </div>
+    @if (modo() === 'mios' && detalle()?.es_conductor && trayecto().estado_administrativo === 'ACTIVO') {
+      <div class="tr__manage">
+        <button type="button" class="btn btn--danger btn--sm" (click)="cancelar.emit()">
+          <app-icon name="x" [size]="14" /> Cancelar trayecto
+        </button>
+      </div>
+    } @else if (modo() === 'mios' && detalle()?.usuario_unido && trayecto().estado_administrativo === 'ACTIVO') {
+      <div class="tr__manage">
+        <button type="button" class="btn btn--secondary btn--sm" (click)="salir.emit()">
+          <app-icon name="door" [size]="14" /> Salir del trayecto
+        </button>
+      </div>
+    }
+  }
+</article>

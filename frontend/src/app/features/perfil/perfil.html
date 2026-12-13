@@ -1,0 +1,92 @@
+<div class="page page--narrow">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow">Mi cuenta</div>
+      <h1>Perfil del alumno</h1>
+      <p class="page-header__sub">Cursos, actividad activa y datos institucionales.</p>
+    </div>
+    <button type="button" class="btn btn--secondary" [disabled]="cargando()" (click)="refrescar()">
+      @if (cargando()) { <span class="spinner spinner--dark"></span> } @else { <app-icon name="refresh" [size]="16" /> }
+      Actualizar
+    </button>
+  </header>
+
+  @if (perfil(); as p) {
+    <section class="profile card">
+      <header class="profile__hero">
+        <span class="avatar avatar--lg" [style.background]="color()">{{ iniciales() }}</span>
+        <div>
+          <h2>{{ p.alumno.nombre }} {{ p.alumno.apellidos }}</h2>
+          <p class="muted"><app-icon name="mail" [size]="14" />{{ p.alumno.email_institucional }}</p>
+        </div>
+        <span class="badge badge--dark">Alumno/a</span>
+      </header>
+
+      <div class="profile__body">
+        <section class="profile__section">
+          <h3><app-icon name="flag" [size]="17" />Curso activo</h3>
+          <div class="profile__course">
+            <span class="profile__course-mark">{{ curso()?.codigo_curso || 'CF' }}</span>
+            <div>
+              <strong>{{ p.curso_actual.nombre_curso }}</strong>
+              <p class="muted small">{{ p.curso_actual.codigo_curso }} · {{ p.curso_actual.anio_academico }} · {{ p.curso_actual.rol }}</p>
+            </div>
+          </div>
+        </section>
+
+        @if (cursos().length > 1) {
+          <section class="profile__section">
+            <h3><app-icon name="users" [size]="17" />Mis cursos</h3>
+            <div class="profile__courses">
+              @for (c of p.cursos_disponibles; track c.id_cursos_tajamar) {
+                <span class="profile__course-item" [class.is-active]="c.id_cursos_tajamar === p.curso_actual.id_cursos_tajamar">
+                  <span>
+                    <strong>{{ c.nombre_curso }}</strong>
+                    <small>{{ c.codigo_curso }} · {{ c.anio_academico }}</small>
+                  </span>
+                  @if (c.id_cursos_tajamar === p.curso_actual.id_cursos_tajamar) {
+                    <span class="badge badge--green">Activo</span>
+                  }
+                </span>
+              }
+            </div>
+          </section>
+        }
+
+        <section class="profile__section">
+          <h3><app-icon name="route" [size]="17" />Actividad activa</h3>
+          @if (p.trayecto_activo) {
+            <a class="profile__activity" [routerLink]="['/trayectos', p.trayecto_activo.id_trayecto]">
+              <span class="profile__activity-icon"><app-icon name="car" [size]="18" /></span>
+              <span>
+                <strong>{{ p.trayecto_activo.origen }} → {{ p.trayecto_activo.destino }}</strong>
+                <small>{{ p.trayecto_activo.rol }} · {{ formatFechaHora(p.trayecto_activo.fecha_hora_salida) }}</small>
+              </span>
+              <app-icon name="arrow-right" [size]="16" />
+            </a>
+          } @else {
+            <div class="profile__activity profile__activity--empty">
+              <span class="profile__activity-icon"><app-icon name="car" [size]="18" /></span>
+              <span><strong>Sin trayecto activo</strong><small>Puedes crear uno o unirte desde el tablón.</small></span>
+              <a class="btn btn--secondary btn--sm" routerLink="/trayectos">Ver trayectos</a>
+            </div>
+          }
+
+          @if (p.grupos_hackathon_activos.length) {
+            <div class="profile__groups">
+              @for (g of p.grupos_hackathon_activos; track g.id_grupo) {
+                <a class="profile__activity" [routerLink]="['/eventos', g.id_evento]">
+                  <span class="profile__activity-icon profile__activity-icon--violet"><app-icon name="code" [size]="18" /></span>
+                  <span><strong>{{ g.nombre_grupo }}</strong><small>{{ g.nombre_evento }} · {{ g.plazas_ocupadas }}/{{ g.max_miembros }}</small></span>
+                  <app-icon name="arrow-right" [size]="16" />
+                </a>
+              }
+            </div>
+          }
+        </section>
+      </div>
+    </section>
+  } @else {
+    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando perfil…</div>
+  }
+</div>

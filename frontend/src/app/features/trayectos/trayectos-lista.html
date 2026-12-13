@@ -1,0 +1,168 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <div class="page-header__eyebrow">Movilidad del campus</div>
+      <h1>{{ tituloTab() }}</h1>
+      <p class="page-header__sub">Encuentra compañeros de ruta o publica un trayecto recurrente o asociado a un evento.</p>
+    </div>
+    <button type="button" class="btn btn--primary" (click)="abrirCrear()"><app-icon name="plus" [size]="17" /> Publicar trayecto</button>
+  </header>
+
+  <section class="tr-tabs card">
+    <div class="segmented">
+      <button type="button" [class.is-active]="tab() === 'tablon'" (click)="cambiarTab('tablon')"><app-icon name="map" [size]="14" /> Tablón público</button>
+      <button type="button" [class.is-active]="tab() === 'mios'" (click)="cambiarTab('mios')"><app-icon name="route" [size]="14" /> Mis trayectos</button>
+    </div>
+  </section>
+
+  @if (tab() === 'tablon') {
+    <section class="tr-filter card">
+      <div class="tr-filter__search input-group">
+        <span class="input-group__icon"><app-icon name="search" [size]="17" /></span>
+        <input class="input" type="search" placeholder="Origen, destino o descripción…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" (keyup.enter)="aplicarFiltros()" />
+      </div>
+      <select class="select" [ngModel]="tipoFiltro()" (ngModelChange)="tipoFiltro.set($event); aplicarFiltros()">
+        <option value="">Todos los tipos</option>
+        <option value="RECURRENTE">Recurrentes</option>
+        <option value="EVENTO">De eventos</option>
+      </select>
+      <select class="select" [ngModel]="gastosFiltro()" (ngModelChange)="gastosFiltro.set($event === '' ? null : $event === 'true'); aplicarFiltros()">
+        <option [ngValue]="null">Cualquier gasto</option>
+        <option [ngValue]="true">Gastos compartidos</option>
+        <option [ngValue]="false">Sin división</option>
+      </select>
+    </section>
+  }
+
+  @if (cargando()) {
+    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando trayectos…</div>
+  } @else if (error()) {
+    <div class="alert alert--error"><app-icon name="alert" [size]="18" />{{ error() }}</div>
+  } @else {
+    @if (tab() === 'tablon') {
+      @if (tablon().length) {
+        <div class="tr-list">
+          @for (t of tablon(); track t.id_trayecto) {
+            <app-trayecto-card [trayecto]="t" [modo]="'tablon'" [idCursoActual]="idCursoActual()" (unirse)="unirse(t.id_trayecto)" />
+          }
+        </div>
+      } @else {
+        <div class="empty">
+          <span class="empty__icon"><app-icon name="car" [size]="23" /></span>
+          <h3>No hay trayectos publicados</h3>
+          <p>Prueba a ampliar los filtros o publica el primer trayecto.</p>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="abrirCrear()">Publicar trayecto</button>
+        </div>
+      }
+    } @else {
+      @if (mios().length) {
+        <div class="tr-list">
+          @for (t of mios(); track t.id_trayecto) {
+            <app-trayecto-card [trayecto]="t" [modo]="'mios'" [idCursoActual]="idCursoActual()" (salir)="salir(t.id_trayecto)" (cancelar)="cancelar(t.id_trayecto)" />
+          }
+        </div>
+      } @else {
+        <div class="empty">
+          <span class="empty__icon"><app-icon name="route" [size]="23" /></span>
+          <h3>Aún no tienes trayectos</h3>
+          <p>Únete a una ruta desde el tablón o crea una nueva.</p>
+          <button type="button" class="btn btn--secondary btn--sm" (click)="cambiarTab('tablon')">Ir al tablón</button>
+        </div>
+      }
+    }
+  }
+</div>
+
+@if (modalCrear()) {
+  <div class="modal-backdrop" role="presentation" (click)="modalCrear.set(false)">
+    <section class="modal modal--wide tr-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div><div class="page-header__eyebrow">Movilidad</div><h2>Publicar trayecto</h2></div>
+        <button type="button" class="icon-btn" (click)="modalCrear.set(false)" aria-label="Cerrar"><app-icon name="x" [size]="18" /></button>
+      </header>
+      <div class="modal__body">
+        <div class="tr-create-grid">
+          <div class="tr-create-grid__left">
+            <div class="field">
+              <label>Tipo de trayecto</label>
+              <div class="segmented tr-segmented">
+                <button type="button" [class.is-active]="tipo() === 'RECURRENTE'" (click)="tipo.set('RECURRENTE')"><app-icon name="calendar" [size]="14" /> Recurrente</button>
+                <button type="button" [class.is-active]="tipo() === 'EVENTO'" (click)="tipo.set('EVENTO')"><app-icon name="sparkles" [size]="14" /> Evento</button>
+              </div>
+            </div>
+
+            @if (tipo() === 'EVENTO') {
+              <div class="field">
+                <label for="tr-evento">Evento asociado</label>
+                <select id="tr-evento" class="select" [ngModel]="eventoId()" (ngModelChange)="eventoId.set($event ? +$event : null)">
+                  <option [ngValue]="null">Selecciona un evento</option>
+                  @for (e of eventos(); track e.id_evento) { <option [ngValue]="e.id_evento">{{ e.titulo }}</option> }
+                </select>
+              </div>
+            }
+
+            <div class="field">
+              <label>Modalidad</label>
+              <select class="select" [ngModel]="modalidad()" (ngModelChange)="modalidad.set($event)">
+                <option value="SOLO_IDA">Solo ida</option>
+                <option value="SOLO_VUELTA">Solo vuelta</option>
+                <option value="IDA_Y_VUELTA">Ida y vuelta</option>
+              </select>
+            </div>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="tr-salida">Salida</label>
+                <input id="tr-salida" class="input" type="datetime-local" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
+              </div>
+              @if (modalidad() !== 'SOLO_IDA') {
+                <div class="field">
+                  <label for="tr-regreso">Regreso</label>
+                  <input id="tr-regreso" class="input" type="datetime-local" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />
+                </div>
+              }
+              <div class="field">
+                <label for="tr-plazas">Plazas totales</label>
+                <input id="tr-plazas" class="input" type="number" min="1" max="8" [ngModel]="plazas()" (ngModelChange)="plazas.set($event)" />
+              </div>
+              <div class="field">
+                <label>Gastos</label>
+                <button type="button" class="tr-toggle" [class.is-active]="divideGastos()" (click)="divideGastos.set(!divideGastos())">
+                  <span class="tr-toggle__switch"><span></span></span>
+                  {{ divideGastos() ? 'Se dividen los gastos' : 'Gastos no compartidos' }}
+                </button>
+              </div>
+            </div>
+
+            @if (tipo() === 'RECURRENTE') {
+              <div class="field">
+                <label>Días recurrentes</label>
+                <div class="tr-days">
+                  @for (d of [1,2,3,4,5,6,7]; track d) {
+                    <button type="button" [class.is-active]="dias().includes(d)" (click)="toggleDia(d)">{{ d === 1 ? 'L' : d === 2 ? 'M' : d === 3 ? 'X' : d === 4 ? 'J' : d === 5 ? 'V' : d === 6 ? 'S' : 'D' }}</button>
+                  }
+                </div>
+              </div>
+            }
+
+            <div class="field">
+              <label for="tr-reglas">Notas y reglas</label>
+              <textarea id="tr-reglas" class="textarea" maxlength="500" placeholder="Equipaje, punto exacto de recogida, puntualidad…" [ngModel]="reglas()" (ngModelChange)="reglas.set($event)"></textarea>
+            </div>
+          </div>
+
+          <div class="tr-create-grid__right">
+            <app-location-picker label="Origen" placeholder="Busca tu punto de salida…" tipo="origen" [frecuentes]="frecuentes()" [value]="origen()" (valueChange)="origen.set($event)" />
+            <app-location-picker label="Destino" placeholder="Busca tu destino…" tipo="destino" [frecuentes]="frecuentes()" [value]="destino()" (valueChange)="destino.set($event)" />
+          </div>
+        </div>
+      </div>
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--secondary" (click)="modalCrear.set(false)">Cancelar</button>
+        <button type="button" class="btn btn--primary" [disabled]="creando()" (click)="crearTrayecto()">
+          @if (creando()) { <span class="spinner"></span> Publicando… } @else { <app-icon name="send" [size]="16" /> Publicar trayecto }
+        </button>
+      </footer>
+    </section>
+  </div>
+}

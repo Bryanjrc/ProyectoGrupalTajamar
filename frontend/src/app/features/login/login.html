@@ -1,0 +1,180 @@
+<div class="login">
+  <section class="login__brand">
+    <div class="login__brand-top">
+      <div class="brand-mark">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M20 42c0-10 8-18 18-18h6v8h-6c-5.5 0-10 4.5-10 10v2h16v8H20v-10z" fill="currentColor" />
+          <circle cx="45" cy="20" r="6" fill="#f59e0b" />
+        </svg>
+      </div>
+      <div>
+        <div class="login__brand-name">CampusFlow</div>
+        <div class="login__brand-sub">Tajamar</div>
+      </div>
+    </div>
+
+    <div class="login__hero">
+      <span class="login__eyebrow">Calendario · Hackathons · Movilidad</span>
+      <h1>Tu campus,<br />más conectado.</h1>
+      <p>
+        Organiza las actividades del centro, forma tu equipo en los hackathons y comparte
+        coche con compañeros de la misma clase.
+      </p>
+    </div>
+
+    <ul class="login__features">
+      <li>
+        <span class="login__feature-icon"><app-icon name="calendar" [size]="19" /></span>
+        <div>
+          <strong>Calendario académico</strong>
+          <span>Conferencias, hackathons y etiquetas por curso.</span>
+        </div>
+      </li>
+      <li>
+        <span class="login__feature-icon"><app-icon name="users" [size]="19" /></span>
+        <div>
+          <strong>Hackathons en equipo</strong>
+          <span>Grupos de 4 personas con privacidad cuidada.</span>
+        </div>
+      </li>
+      <li>
+        <span class="login__feature-icon"><app-icon name="car" [size]="19" /></span>
+        <div>
+          <strong>Movilidad compartida</strong>
+          <span>Trayectos recurrentes o para eventos, con plazas en tiempo real.</span>
+        </div>
+      </li>
+    </ul>
+
+    <p class="login__foot">Proyecto académico · Tajamar CampusFlow</p>
+  </section>
+
+  <section class="login__panel">
+    <div class="login__card">
+      @if (paso() === 'login') {
+        <div class="login__head">
+          <span class="badge badge--teal"><app-icon name="shield" [size]="13" />Acceso institucional</span>
+          <h2>Inicia sesión</h2>
+          <p class="muted">Usa tu correo de Tajamar y tu contraseña habitual.</p>
+        </div>
+
+        <form (ngSubmit)="enviar()" novalidate>
+          <div class="field">
+            <label for="login-email">Correo institucional</label>
+            <div class="input-group">
+              <span class="input-group__icon"><app-icon name="mail" [size]="17" /></span>
+              <input
+                id="login-email"
+                class="input"
+                type="email"
+                name="email"
+                placeholder="nombre.apellido@tajamar365.com"
+                autocomplete="username"
+                [ngModel]="email()"
+                (ngModelChange)="email.set($event)"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Contraseña</label>
+            <div class="input-group">
+              <span class="input-group__icon"><app-icon name="key" [size]="17" /></span>
+              <input
+                id="login-password"
+                class="input login__password"
+                [type]="verPassword() ? 'text' : 'password'"
+                name="password"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                [ngModel]="password()"
+                (ngModelChange)="password.set($event)"
+                required
+              />
+              <button
+                type="button"
+                class="icon-btn login__eye"
+                (click)="verPassword.set(!verPassword())"
+                [attr.aria-label]="verPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              >
+                <app-icon [name]="verPassword() ? 'eye-off' : 'eye'" [size]="18" />
+              </button>
+            </div>
+          </div>
+
+          @if (error()) {
+            <div class="alert alert--error login__error" role="alert">
+              <app-icon name="alert" [size]="18" />
+              <span>{{ error() }}</span>
+            </div>
+          }
+
+          <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="cargando()">
+            @if (cargando()) {
+              <span class="spinner"></span> Comprobando credenciales…
+            } @else {
+              Entrar en CampusFlow <app-icon name="arrow-right" [size]="18" />
+            }
+          </button>
+        </form>
+
+        @if (mostrarDemo) {
+          <div class="login__demo">
+            <div class="login__demo-title">
+              <app-icon name="info" [size]="15" />
+              <span>Cuentas de demostración (mock local, contraseña <code>12345</code>)</span>
+            </div>
+            <div class="login__demo-grid">
+              @for (d of demos; track d.email) {
+                <button type="button" class="login__demo-btn" (click)="usarDemo(d.email)">
+                  <strong>{{ d.nombre }}</strong>
+                  <span>{{ d.email }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+      } @else {
+        <div class="login__head">
+          <span class="badge badge--amber"><app-icon name="sparkles" [size]="13" /> Varios cursos</span>
+          <h2>Elige tu curso</h2>
+          <p class="muted">Tienes más de un curso asignado. Selecciona con cuál quieres trabajar en esta sesión.</p>
+        </div>
+
+        <div class="login__cursos">
+          @for (c of cursos(); track c.id_cursos_tajamar) {
+            <button
+              type="button"
+              class="login__curso"
+              [disabled]="seleccionando() !== null"
+              (click)="elegirCurso(c)"
+            >
+              <span class="login__curso-icon"><app-icon name="flag" [size]="18" /></span>
+              <span class="login__curso-body">
+                <strong>{{ c.nombre_curso }}</strong>
+                <span class="muted small">{{ c.codigo_curso }} · {{ c.anio_academico }} · {{ c.rol }}</span>
+              </span>
+              @if (seleccionando() === c.id_cursos_tajamar) {
+                <span class="spinner spinner--dark"></span>
+              } @else {
+                <app-icon name="arrow-right" [size]="18" />
+              }
+            </button>
+          }
+        </div>
+
+        @if (error()) {
+          <div class="alert alert--error login__error" role="alert">
+            <app-icon name="alert" [size]="18" />
+            <span>{{ error() }}</span>
+          </div>
+        }
+
+        <button type="button" class="btn btn--ghost btn--block" (click)="cancelarSeleccion()">
+          <app-icon name="arrow-left" [size]="16" /> Volver al inicio de sesión
+        </button>
+      }
+    </div>
+  </section>
+</div>

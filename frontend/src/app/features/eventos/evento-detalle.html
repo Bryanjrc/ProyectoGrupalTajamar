@@ -1,0 +1,157 @@
+<div class="page page--narrow">
+  <a routerLink="/eventos" class="linklike ed-back"><app-icon name="arrow-left" [size]="16" /> Volver al calendario</a>
+
+  @if (cargando()) {
+    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando evento…</div>
+  } @else if (error()) {
+    <div class="alert alert--error"><app-icon name="alert" [size]="18" />{{ error() }}</div>
+  } @else if (evento(); as e) {
+    <article class="ed-card card">
+      <header class="ed-hero">
+        <div class="ed-hero__top">
+          <div>
+            <span class="badge" [class.badge--violet]="e.tipo_evento === 'HACKATHON'" [class.badge--blue]="e.tipo_evento === 'CONFERENCIA'">
+              <app-icon [name]="e.tipo_evento === 'HACKATHON' ? 'code' : 'megaphone'" [size]="13" />{{ tipoLabel() }}
+            </span>
+            <span class="badge badge--teal">{{ e.nombre_etiqueta }}</span>
+          </div>
+          @if (e.tipo_evento === 'CONFERENCIA' && e.usuario_inscrito) {
+            <span class="badge badge--green"><app-icon name="check" [size]="12" /> Inscrito</span>
+          }
+        </div>
+        <h1>{{ e.titulo }}</h1>
+        @if (e.descripcion) { <p>{{ e.descripcion }}</p> }
+      </header>
+
+      <div class="ed-body">
+        <section class="ed-info">
+          <div class="ed-info__item">
+            <span class="ed-info__icon"><app-icon name="calendar" [size]="18" /></span>
+            <span><small>Fecha y hora</small><strong>{{ rango() }}</strong></span>
+          </div>
+          @if (e.ubicacion) {
+            <div class="ed-info__item">
+              <span class="ed-info__icon"><app-icon name="pin" [size]="18" /></span>
+              <span><small>Ubicación</small><strong>{{ e.ubicacion }}</strong></span>
+            </div>
+          }
+          <div class="ed-info__item">
+            <span class="ed-info__icon"><app-icon name="flag" [size]="18" /></span>
+            <span><small>Estado</small><strong>{{ e.estado }}</strong></span>
+          </div>
+        </section>
+
+        @if (e.tipo_evento === 'CONFERENCIA') {
+          <section class="ed-panel">
+            <div class="ed-panel__head">
+              <div>
+                <h2>Asistentes</h2>
+                <p class="muted small">{{ e.total_asistentes ?? 0 }} inscritos</p>
+              </div>
+              @if (e.usuario_inscrito) {
+                <button type="button" class="btn btn--danger" [disabled]="actuando()" (click)="cancelarInscripcion()">
+                  <app-icon name="x" [size]="16" /> Cancelar inscripción
+                </button>
+              } @else {
+                <button type="button" class="btn btn--primary" [disabled]="actuando()" (click)="inscribirse()">
+                  @if (actuando()) { <span class="spinner"></span> } @else { <app-icon name="check" [size]="16" /> }
+                  Inscribirme
+                </button>
+              }
+            </div>
+
+            @if (e.asistentes.length) {
+              <div class="ed-attendees">
+                @for (a of e.asistentes; track a.id_cursos_tajamar) {
+                  <span class="ed-attendee">
+                    <span class="avatar avatar--sm" [style.background]="colorAvatar(a.id_cursos_tajamar)">{{ iniciales(a.nombre, a.apellidos) }}</span>
+                    {{ a.nombre }} {{ a.apellidos }}
+                  </span>
+                }
+              </div>
+            } @else {
+              <div class="empty small-empty"><p>Aún no hay asistentes inscritos.</p></div>
+            }
+          </section>
+        } @else {
+          <section class="ed-panel">
+            <div class="ed-panel__head">
+              <div>
+                <h2>Equipos participantes</h2>
+                <p class="muted small">Máximo 4 miembros por grupo</p>
+              </div>
+              <button type="button" class="btn btn--accent" [disabled]="actuando()" (click)="abrirCrearGrupo()">
+                <app-icon name="plus" [size]="16" /> Crear grupo
+              </button>
+            </div>
+
+            @if (e.grupos.length) {
+              <div class="ed-groups">
+                @for (g of e.grupos; track g.id_grupo) {
+                  <article class="ed-group">
+                    <header>
+                      <div>
+                        <strong>{{ g.nombre_grupo }}</strong>
+                        <span class="muted small">{{ g.plazas_ocupadas }}/{{ g.max_miembros }} miembros</span>
+                      </div>
+                      @if (g.es_miembro) {
+                        <button type="button" class="btn btn--secondary btn--sm" [disabled]="actuando()" (click)="salirGrupo(g)">Salir</button>
+                      } @else if (!g.grupo_completo) {
+                        <button type="button" class="btn btn--primary btn--sm" [disabled]="actuando()" (click)="unirseGrupo(g)">Unirme</button>
+                      } @else {
+                        <span class="badge badge--red">Completo</span>
+                      }
+                    </header>
+                    @if (g.miembros.length) {
+                      <div class="avatar-stack">
+                        @for (m of g.miembros; track m.id_cursos_tajamar) {
+                          <span class="avatar avatar--sm" [style.background]="colorAvatar(m.id_cursos_tajamar)" [title]="nombreCompleto(m)">{{ iniciales(m.nombre, m.apellidos) }}</span>
+                        }
+                      </div>
+                      <div class="ed-group__members">
+                        @for (m of g.miembros; track m.id_cursos_tajamar) {
+                          <span>{{ m.nombre }} {{ m.apellidos }}</span>
+                        }
+                      </div>
+                    } @else {
+                      <span class="small muted">Sin miembros</span>
+                    }
+                  </article>
+                }
+              </div>
+            } @else {
+              <div class="empty small-empty">
+                <span class="empty__icon"><app-icon name="users" [size]="21" /></span>
+                <h3>No hay equipos todavía</h3>
+                <p>Crea el primer grupo para este hackathon.</p>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    </article>
+  }
+</div>
+
+@if (modalGrupo()) {
+  <div class="modal-backdrop" role="presentation" (click)="modalGrupo.set(false)">
+    <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div><div class="page-header__eyebrow">Nuevo equipo</div><h2>Crear grupo</h2></div>
+        <button type="button" class="icon-btn" (click)="modalGrupo.set(false)" aria-label="Cerrar"><app-icon name="x" [size]="18" /></button>
+      </header>
+      <div class="modal__body">
+        <div class="field">
+          <label for="nombre-grupo">Nombre del grupo</label>
+          <input id="nombre-grupo" class="input" maxlength="100" placeholder="Ej. Los Depuradores" [ngModel]="nombreGrupo()" (ngModelChange)="nombreGrupo.set($event)" />
+        </div>
+      </div>
+      <footer class="modal__foot">
+        <button type="button" class="btn btn--secondary" (click)="modalGrupo.set(false)">Cancelar</button>
+        <button type="button" class="btn btn--primary" [disabled]="!nombreGrupo().trim() || actuando()" (click)="crearGrupo()">
+          @if (actuando()) { <span class="spinner"></span> } Crear grupo
+        </button>
+      </footer>
+    </section>
+  </div>
+}

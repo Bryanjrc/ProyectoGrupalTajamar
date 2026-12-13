@@ -1,0 +1,139 @@
+.ev-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 18px;
+}
+
+.ev-filter__search {
+  flex: 1;
+  min-width: 180px;
+}
+
+.ev-filter__select {
+  width: auto;
+  max-width: 190px;
+}
+
+.ev-filter__view {
+  margin-left: auto;
+  flex: none;
+}
+
+.ev-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ev-month {
+  overflow: hidden;
+}
+
+.ev-month__head {
+  height: 58px;
+  display: grid;
+  grid-template-columns: 38px 1fr 38px;
+  align-items: center;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 14px;
+}
+
+.ev-month__head h2 {
+  font-size: 17px;
+}
+
+.ev-month__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+}
+
+.ev-month__item {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ev-month__item:hover {
+  border-color: var(--brand);
+  background: var(--brand-softer);
+  text-decoration: none;
+}
+
+.ev-month__day {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  flex: none;
+}
+
+.ev-month__item > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ev-month__item strong,
+.ev-month__item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ev-month__item strong {
+  font-size: 13.5px;
+}
+
+.ev-month__item small {
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+@media (max-width: 800px) {
+  .ev-filter {
+    flex-wrap: wrap;
+  }
+
+  .ev-filter__search {
+    flex-basis: 100%;
+  }
+
+  .ev-filter__select {
+    flex: 1;
+  }
+
+  .ev-list,
+  .ev-month__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .ev-filter__select {
+    min-width: 140px;
+  }
+
+  .ev-filter__view {
+    width: 100%;
+  }
+
+  .ev-filter__view button {
+    flex: 1;
+  }
+}

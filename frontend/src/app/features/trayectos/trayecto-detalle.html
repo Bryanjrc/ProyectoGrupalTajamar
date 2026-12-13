@@ -1,0 +1,108 @@
+<div class="page page--narrow">
+  <a routerLink="/trayectos" class="linklike td-back"><app-icon name="arrow-left" [size]="16" /> Volver a trayectos</a>
+
+  @if (cargando()) {
+    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando trayecto…</div>
+  } @else if (error()) {
+    <div class="alert alert--error"><app-icon name="alert" [size]="18" />{{ error() }}</div>
+  } @else if (trayecto(); as t) {
+    <article class="td-card card">
+      <header class="td-head">
+        <div class="td-driver">
+          <span class="avatar avatar--lg" [style.background]="colorAvatar(t.conductor.id_cursos_tajamar)">{{ iniciales(t.conductor.nombre, t.conductor.apellidos) }}</span>
+          <div>
+            <span class="muted small">Conductor</span>
+            <h1>{{ nombreCompleto(t.conductor) }}</h1>
+            <p class="muted small">{{ t.conductor.codigo_curso }} · {{ t.conductor.rol }}</p>
+          </div>
+        </div>
+        <div class="td-badges">
+          <span class="badge" [class.badge--teal]="t.tipo_trayecto === 'RECURRENTE'" [class.badge--amber]="t.tipo_trayecto === 'EVENTO'">{{ tipoLabel(t.tipo_trayecto) }}</span>
+          @if (t.divide_gastos) { <span class="badge badge--green"><app-icon name="wallet" [size]="12" /> Gastos compartidos</span> }
+          @if (t.estado_administrativo !== 'ACTIVO') { <span class="badge badge--red">{{ t.estado_administrativo === 'CANCELADO' ? 'Cancelado' : t.estado_administrativo }}</span> }
+        </div>
+      </header>
+
+      <div class="td-map"><app-map-view [puntos]="puntos()" [altura]="300" /></div>
+
+      <div class="td-body">
+        <section class="td-route">
+          <div class="td-route-item">
+            <span class="td-route-dot td-route-dot--origin"></span>
+            <div><small>Origen</small><strong>{{ t.origen.direccion_texto }}</strong></div>
+          </div>
+          <span class="td-route-line"></span>
+          <div class="td-route-item">
+            <span class="td-route-dot td-route-dot--dest"></span>
+            <div><small>Destino</small><strong>{{ t.destino.direccion_texto }}</strong></div>
+          </div>
+        </section>
+
+        <section class="td-details">
+          <div class="td-detail"><span><app-icon name="clock" [size]="16" /></span><div><small>Salida</small><strong>{{ formatFechaHora(t.fecha_hora_salida) }}</strong></div></div>
+          @if (t.fecha_hora_regreso) {
+            <div class="td-detail"><span><app-icon name="refresh" [size]="16" /></span><div><small>Regreso</small><strong>{{ formatFechaHora(t.fecha_hora_regreso) }}</strong></div></div>
+          }
+          <div class="td-detail"><span><app-icon name="compass" [size]="16" /></span><div><small>Modalidad</small><strong>{{ modalidadLabel(t.modalidad) }}</strong></div></div>
+          @if (t.dias_recurrencia.length) {
+            <div class="td-detail"><span><app-icon name="calendar" [size]="16" /></span><div><small>Días</small><strong>{{ diasResumen(t.dias_recurrencia) }}</strong></div></div>
+          }
+        </section>
+
+        @if (t.titulo_evento) {
+          <div class="td-event"><app-icon name="calendar" [size]="16" /> Asociado al evento <strong>{{ t.titulo_evento }}</strong></div>
+        }
+
+        @if (t.descripcion_reglas) {
+          <section class="td-rules"><h2><app-icon name="info" [size]="16" />Notas y reglas</h2><p>{{ t.descripcion_reglas }}</p></section>
+        }
+
+        <section class="td-members">
+          <header>
+            <div><h2>Plazas</h2><p class="muted small"><strong>{{ t.plazas_disponibles }}</strong> libres de {{ t.plazas_totales }}</p></div>
+            <div class="td-seats">
+              @for (p of [].constructor(t.plazas_totales); track $index) {
+                <span [class.is-free]="$index < t.plazas_disponibles"></span>
+              }
+            </div>
+          </header>
+
+          @if (detalle(); as d) {
+            @if (d.pasajeros_unidos.length) {
+              <div class="td-passengers">
+                @for (p of d.pasajeros_unidos; track p.id_cursos_tajamar) {
+                  <span class="td-passenger">
+                    <span class="avatar avatar--sm" [style.background]="colorAvatar(p.id_cursos_tajamar)">{{ iniciales(p.nombre, p.apellidos) }}</span>
+                    <span><strong>{{ p.nombre }} {{ p.apellidos }}</strong><small>{{ p.codigo_curso }}</small></span>
+                  </span>
+                }
+              </div>
+            } @else {
+              <p class="muted small">Aún no hay pasajeros unidos.</p>
+            }
+          } @else {
+            <p class="muted small">La información de pasajeros se muestra cuando te unes o eres el conductor.</p>
+          }
+        </section>
+
+        <footer class="td-actions">
+          @if (t.estado_administrativo !== 'ACTIVO') {
+            <span class="badge badge--red">Este trayecto no está activo</span>
+          } @else if (esConductor()) {
+            <span class="badge badge--teal">Eres el conductor</span>
+            <button type="button" class="btn btn--danger" [disabled]="actuando()" (click)="cancelar()"><app-icon name="x" [size]="16" />Cancelar trayecto</button>
+          } @else if (esPasajero()) {
+            <span class="badge badge--blue">Ya estás unido</span>
+            <button type="button" class="btn btn--secondary" [disabled]="actuando()" (click)="salir()"><app-icon name="door" [size]="16" />Salir del trayecto</button>
+          } @else if (t.plazas_disponibles > 0) {
+            <button type="button" class="btn btn--primary btn--lg" [disabled]="actuando()" (click)="unirse()">
+              @if (actuando()) { <span class="spinner"></span> } @else { <app-icon name="check" [size]="17" /> } Unirme al trayecto
+            </button>
+          } @else {
+            <span class="badge badge--red">No quedan plazas</span>
+          }
+        </footer>
+      </div>
+    </article>
+  }
+</div>
