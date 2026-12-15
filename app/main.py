@@ -2,7 +2,6 @@
 
 import logging
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -11,15 +10,19 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.api.v1.router import router as api_v1_router
-from app.core.config import settings
+from app.core.config import PROJECT_ROOT, settings
 from app.db.seed import crear_tablas, seed_catalogos
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, engine
 
 logger = logging.getLogger("tajamar_campusflow")
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if engine.dialect.name == "mssql":
+        with engine.connect() as conn:
+            servidor, base = conn.exec_driver_sql("SELECT @@SERVERNAME, DB_NAME()").one()
+            logging.getLogger("uvicorn.error").info("SQL Server: %s | Base: %s", servidor, base)
     if settings.auto_create_tables:
         crear_tablas()
     if settings.seed_catalogos:
@@ -72,7 +75,7 @@ app.include_router(api_v1_router, prefix=settings.api_v1_prefix)
 
 # Sirve el build de Angular si existe. Esto permite un despliegue local o
 # contenerizado de un solo servicio (FastAPI + SPA) sin cambiar las rutas API.
-frontend_dir = Path(settings.frontend_dist_dir).resolve()
+frontend_dir = (PROJECT_ROOT / settings.frontend_dist_dir).resolve()
 frontend_index = frontend_dir / "index.html"
 if frontend_index.is_file():
     app.mount("/assets", StaticFiles(directory=str(frontend_dir / "assets")), name="angular-assets") if (frontend_dir / "assets").is_dir() else None
@@ -99,7 +102,9 @@ async def angular_spa_fallback(full_path: str, request: Request):
     if full_path.startswith("api/") or full_path in {"docs", "openapi.json", "redoc"}:
         return JSONResponse(status_code=404, content={"detail": "No encontrado"})
 
-    requested = frontend_dir / full_path
+    requested = (frontend_dir / full_path).resolve()
+    if not requested.is_relative_to(frontend_dir):
+        return JSONResponse(status_code=404, content={"detail": "No encontrado"})
     if request.method == "GET" and requested.is_file():
         return FileResponse(requested)
 

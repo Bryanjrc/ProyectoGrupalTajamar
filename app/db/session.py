@@ -1,7 +1,7 @@
 """Engine de SQLAlchemy y fábrica de sesiones.
 
-Soporta SQL Server (mssql+pyodbc) como motor principal y SQLite como modo de
-desarrollo/pruebas local. En SQLite las operaciones que necesitan comprobar un
+Soporta SQL Server (mssql+pyodbc) y SQLite solo durante las pruebas.
+En SQLite las operaciones que necesitan comprobar un
 cupo antes de insertar abren la transacción con BEGIN IMMEDIATE (ver
 services/comunes.py) para serializar escrituras concurrentes.
 """
@@ -20,7 +20,7 @@ def _crear_engine() -> Engine:
     url = settings.db_url
     opciones: dict = {"echo": settings.db_echo, "future": True}
 
-    if url.startswith("sqlite"):
+    if settings.environment == "test" and url.startswith("sqlite"):
         opciones["connect_args"] = {"check_same_thread": False, "timeout": 30}
         if url in ("sqlite://", "sqlite:///:memory:"):
             opciones["poolclass"] = StaticPool
@@ -39,9 +39,9 @@ def _crear_engine() -> Engine:
 
         return engine
 
-    # SQL Server u otro motor compatible con pyodbc
+    if not url.startswith("mssql+pyodbc://"):
+        raise RuntimeError("Configura DB_URL para SQL Server con mssql+pyodbc. SQLite solo se admite en pruebas.")
     opciones["pool_pre_ping"] = True
-    opciones["pool_recycle"] = 300
     return create_engine(url, **opciones)
 
 

@@ -8,9 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.config import settings
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
-from app.db.session import SessionLocal
 from app.db.models import (
     AsistenteConferencia,
     EstadoEvento,
@@ -250,45 +248,9 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
         creado_por_id_curso_tajamar=sesion.id_cursos_tajamar,
         fecha_creacion=ahora_bd(),
     )
-    if settings.db_url.startswith("mssql"):
-        import pyodbc
-
-        odbc_connect = settings.db_url.split("odbc_connect=", 1)[1]
-        from urllib.parse import unquote
-
-        connection = pyodbc.connect(unquote(odbc_connect), autocommit=True)
-        cursor = connection.cursor()
-        cursor.execute(
-            "INSERT INTO dbo.EVENTOS "
-            "(Titulo,Descripcion,TipoEvento,IdEtiqueta,FechaInicio,FechaFin,Ubicacion,Estado,CreadoPorIdCursoTajamar,FechaCreacion) "
-            "OUTPUT INSERTED.IdEvento "
-            "VALUES (?,?,?,?,?,?,?,?,?,SYSDATETIME())",
-            (
-                titulo,
-                datos.descripcion,
-                datos.tipo_evento.value,
-                datos.id_etiqueta,
-                inicio,
-                fin,
-                datos.ubicacion,
-                EstadoEvento.ACTIVO.value,
-                sesion.id_cursos_tajamar,
-            ),
-        )
-        id_generado = int(cursor.fetchone()[0])
-        cursor.close()
-        connection.close()
-    else:
-        db.add(evento)
-        db.flush()
-        id_generado = evento.id_evento
-        db.commit()
-
-    with SessionLocal() as nueva_sesion:
-        evento_confirmado = _cargar_evento(nueva_sesion, id_generado)
-        if evento_confirmado is None:
-            raise RuntimeError("El evento no pudo confirmarse después de insertarlo.")
-        return _evento_out(evento_confirmado, sesion.id_cursos_tajamar)
+    db.add(evento)
+    db.commit()
+    return _evento_out(_cargar_evento(db, evento.id_evento), sesion.id_cursos_tajamar)
 
 
 def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:

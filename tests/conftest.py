@@ -18,6 +18,8 @@ if not TEST_DB_URL:
         TEST_DB.unlink()
     TEST_DB_URL = f"sqlite:///{TEST_DB.as_posix()}"
 os.environ["DB_URL"] = TEST_DB_URL
+os.environ["ENVIRONMENT"] = "test"
+os.environ["EXTERNAL_SYNC_ENABLED"] = "false"
 os.environ["JWT_SECRET"] = "test-secret-cambia-en-produccion"
 os.environ["AUTO_CREATE_TABLES"] = "true"
 os.environ["SEED_CATALOGOS"] = "true"
@@ -39,6 +41,11 @@ from app.db.seed import seed_catalogos  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import auth_service  # noqa: E402
+
+if engine.dialect.name == "mssql":
+    with engine.connect() as conn:
+        if conn.exec_driver_sql("SELECT DB_NAME()").scalar_one() != "TajamarCampusFlowTest":
+            raise RuntimeError("La suite SQL Server solo puede borrar tablas de TajamarCampusFlowTest.")
 
 
 @pytest.fixture(scope="session")

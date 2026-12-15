@@ -6,15 +6,19 @@ por ejemplo DB_URL, EXTERNAL_AUTH_URL o JWT_SECRET.
 """
 
 from functools import lru_cache
+from pathlib import Path
 from typing import List
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -28,9 +32,9 @@ class Settings(BaseSettings):
 
     # Base de datos. En producción:
     # mssql+pyodbc://usuario:password@servidor/TajamarCampusFlow?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes
-    db_url: str = "sqlite:///./tajamar_campusflow.db"
+    db_url: str = Field(min_length=1, repr=False)
     db_echo: bool = False
-    auto_create_tables: bool = True
+    auto_create_tables: bool = False
     seed_catalogos: bool = True
 
     # Autenticación externa de Tajamar
@@ -46,7 +50,7 @@ class Settings(BaseSettings):
     external_sync_enabled: bool = False
 
     # JWT propio de CampusFlow
-    jwt_secret: str = "cambia-este-secreto-en-produccion"
+    jwt_secret: str = Field(min_length=32, repr=False)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = Field(default=480, gt=0)
 

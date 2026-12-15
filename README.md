@@ -12,8 +12,7 @@ delegada en la API externa de Tajamar y base de datos relacional 3FN.
 - **Login delegado** en `https://apicharlasalumnostajamartesting2026.azurewebsites.net/api/Auth/Login`
   mediante `httpx.AsyncClient` (timeout 10 s) y emisión de un **JWT propio** con
   el `IDCURSOSTAJAMAR` activo.
-- **SQL Server** como base de datos objetivo (`pyodbc`), con **SQLite** como modo
-  local de desarrollo/pruebas para poder arrancar sin infraestructura.
+- **SQL Server** (`pyodbc`) en desarrollo y producción. SQLite solo se usa en pruebas.
 - **Privacidad estricta**:
   - pasajeros de un trayecto ocultos a usuarios externos;
   - integrantes de un grupo de hackathon ocultos cuando el grupo está lleno y
@@ -108,12 +107,13 @@ docker compose up --build
 
 Servicio local: `http://localhost:8000/`.
 
-Para SQL Server en contenedor/host externo, establece `DB_URL`, desactiva
-`AUTO_CREATE_TABLES=true` si el DDL ya fue aplicado y cambia `JWT_SECRET`:
+Usa una URL de SQL Server accesible desde Linux (por ejemplo, con
+`host.docker.internal` y autenticación SQL en Docker Desktop). La conexión
+integrada de Windows de `.env.example` es para ejecución nativa.
 
 ```powershell
 $env:DB_URL='mssql+pyodbc:///?odbc_connect=...'
-$env:JWT_SECRET='secreto-largo-aleatorio'
+$env:JWT_SECRET=python -c "import secrets; print(secrets.token_urlsafe(48))"
 $env:CORS_ORIGINS='http://localhost:8000'
 docker compose up --build
 ```
@@ -123,7 +123,7 @@ Render, Railway, VPS, etc.), una URL HTTPS y el servicio externo de autenticaci�
 configurado mediante `EXTERNAL_AUTH_URL`. El archivo no contiene credenciales de
 proveedor ni secretos reales.
 
-## Puesta en marcha rápida (SQLite, sin SQL Server)
+## Puesta en marcha rápida (SQL Server)
 
 Requiere Python 3.11+ (probado con 3.14) y ODBC Driver 17/18 para el modo SQL
 Server.
@@ -133,17 +133,26 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
 
-# Arranca la API
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+# Configura DB_URL y guarda este valor en JWT_SECRET dentro de .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+# Aplica el DDL de la sección «Configuración SQL Server» y arranca una sola instancia
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 - Documentación interactiva: <http://127.0.0.1:8000/docs>
 - OpenAPI: <http://127.0.0.1:8000/openapi.json>
 - Healthcheck: `GET /api/v1/health`
 
-Por defecto `.env` usa `DB_URL=sqlite:///./tajamar_campusflow.db`; las tablas y
-los catálogos se crean al arrancar (`AUTO_CREATE_TABLES=true`,
-`SEED_CATALOGOS=true`).
+Comprueba el servidor y la base en el registro de inicio. Tras cambiar `.env`,
+detén la instancia anterior con Ctrl+C y vuelve a arrancar. Si cambias de base,
+vuelve a iniciar sesión para obtener los IDs de la matrícula correcta.
+
+El login valida las credenciales en Tajamar. Para importar matrículas en el
+primer acceso, configura `EXTERNAL_SYNC_ENABLED=true`, `EXTERNAL_SYNC_USERNAME`
+y `EXTERNAL_SYNC_PASSWORD` en el entorno del backend con una cuenta administrativa.
+Para importar en bloque ejecuta `python scripts/sync_external_users.py` con esas
+credenciales. Sin sincronización se necesitan matrículas ya importadas.
 
 ### Probar el login sin la API real
 
@@ -218,12 +227,12 @@ DB_URL=mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for+SQL+Server%7
 
 | Variable | Por defecto | Descripción |
 | :--- | :--- | :--- |
-| `DB_URL` | `sqlite:///./tajamar_campusflow.db` | URL SQLAlchemy. SQL Server: `mssql+pyodbc://...` |
-| `AUTO_CREATE_TABLES` | `true` | Crea tablas al arrancar (desactivar en producción) |
+| `DB_URL` | obligatoria | URL SQLAlchemy. SQL Server: `mssql+pyodbc://...` |
+| `AUTO_CREATE_TABLES` | `false` | Crea tablas al arrancar si se activa |
 | `SEED_CATALOGOS` | `true` | Inserta etiquetas y ubicaciones frecuentes |
 | `EXTERNAL_AUTH_URL` | API Tajamar | Endpoint de login externo |
 | `EXTERNAL_AUTH_TIMEOUT` | `10` | Timeout de `httpx` en segundos |
-| `JWT_SECRET` | secreto de desarrollo | **Cambiar en producción** |
+| `JWT_SECRET` | obligatorio | Secreto aleatorio de al menos 32 caracteres |
 | `JWT_EXPIRE_MINUTES` | `480` | Duración del JWT propio |
 | `CORS_ORIGINS` | `http://localhost:4200,...` | Orígenes Angular permitidos |
 
@@ -317,7 +326,7 @@ o por coordenadas (tolerancia de 1e-6), evitando duplicados en `UBICACIONES`.
   transacción que bloquea la fila del trayecto/evento con
   `WITH (UPDLOCK, HOLDLOCK)`. Los índices únicos filtrados cubren las carreras
   que implican al mismo alumno en dos transacciones distintas.
-- **SQLite (desarrollo)**: las operaciones de cupo abren `BEGIN IMMEDIATE`, con
+- **SQLite (pruebas)**: las operaciones de cupo abren `BEGIN IMMEDIATE`, con
   `busy_timeout=30000`, serializando las escrituras.
 - Cualquier `IntegrityError` de índices únicos se traduce a `409 Conflict`.
 
@@ -328,7 +337,7 @@ o por coordenadas (tolerancia de 1e-6), evitando duplicados en `UBICACIONES`.
 ```
 
 Por defecto la suite usa un SQLite temporal. Para ejecutarla contra un **SQL
-Server real**, define `TEST_DB_URL` apuntando a una base **desechable** (cada
+Server real**, define `TEST_DB_URL` apuntando a la base **desechable** `TajamarCampusFlowTest` (cada
 test hace `drop_all`/`create_all` sobre ella):
 
 ```powershell
@@ -336,7 +345,7 @@ $env:TEST_DB_URL = "mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Validado con SQL Server 2025 Express + ODBC Driver 18: 25/25 tests en verde,
+Validado con SQL Server 2025 Express + ODBC Driver 18: 28/28 tests en verde,
 DDL/seed ejecutados con `sqlcmd`, y smoke completo con `seed_demo.py` y
 `AUTO_CREATE_TABLES=false`.
 
