@@ -41,6 +41,7 @@ def _crear_engine() -> Engine:
 
     # SQL Server u otro motor compatible con pyodbc
     opciones["pool_pre_ping"] = True
+    opciones["pool_recycle"] = 300
     return create_engine(url, **opciones)
 
 

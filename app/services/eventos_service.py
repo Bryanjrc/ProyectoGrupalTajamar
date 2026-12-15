@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.db.session import SessionLocal
 from app.db.models import (
     AsistenteConferencia,
     EstadoEvento,
@@ -251,13 +252,20 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
     db.add(evento)
     db.flush()
     id_generado = evento.id_evento
+
+    # Transacción explícita y commit; el repositorio del backend no tiene que
+    # depender de una sesión FastAPI conservada por el pool.
     db.commit()
-    # Refrescar desde una sesión nueva evita que FastAPI siga viendo el estado
-    # del objeto de la transacción anterior. SQL Server confirma el INSERT aquí.
-    db.expire_all()
-    confirmado = db.scalar(select(Evento).where(Evento.id_evento == id_generado))
-    if confirmado is None:
-        raise RuntimeError("El evento no persistió después de confirmar la transacción.")
+
+    # Verificación con una conexión nueva e independiente.
+    with SessionLocal() as verificacion:
+        confirmado = verificacion.get(Evento, id_generado)
+        if confirmado is None:
+            db.rollback()
+            raise RuntimeError(
+                "El evento no pudo confirmarse en SQL Server después del commit."
+            )
+
     return _evento_out(_cargar_evento(db, id_generado), sesion.id_cursos_tajamar)
 
 
