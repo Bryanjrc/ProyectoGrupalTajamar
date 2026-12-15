@@ -2,17 +2,19 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { extraerMensajeError, desdeInputDatetimeLocal } from '../../core/format';
-import { Evento, TipoTrayecto, Modalidad, TrayectoCreate, TrayectoPublico, Ubicacion, UbicacionCreate } from '../../core/models';
+import { extraerMensajeError, desdeInputDatetimeLocal, etiquetaCorta, formatFechaHora, diasResumen, nombreCompleto } from '../../core/format';
+import { Evento, TipoTrayecto, Modalidad, TrayectoCreate, TrayectoPublico, TrayectoDetalleMiembro, Ubicacion, UbicacionCreate } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
-import { TrayectoCard } from '../../shared/trayecto-card';
+import { RouterLink } from '@angular/router';
+import { TrayectoDetalle } from './trayecto-detalle';
+import { MapView, MapaPunto } from '../../shared/map-view';
 import { LocationPicker } from '../../shared/location-picker';
 import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'app-trayectos-lista',
   standalone: true,
-  imports: [FormsModule, Icon, TrayectoCard, LocationPicker],
+  imports: [FormsModule, Icon, LocationPicker, MapView, TrayectoDetalle, RouterLink],
   templateUrl: './trayectos-lista.html',
   styleUrl: './trayectos-lista.css',
 })
@@ -27,7 +29,7 @@ export class TrayectosLista {
   readonly error = signal<string | null>(null);
   readonly tab = signal<'tablon' | 'mios'>('tablon');
   readonly tablon = signal<TrayectoPublico[]>([]);
-  readonly mios = signal<any[]>([]);
+  readonly mios = signal<TrayectoDetalleMiembro[]>([]);
   readonly frecuentes = signal<Ubicacion[]>([]);
   readonly eventos = signal<Evento[]>([]);
 
@@ -47,8 +49,44 @@ export class TrayectosLista {
   readonly divideGastos = signal(false);
   readonly reglas = signal('');
 
-  readonly idCursoActual = this.auth.idCursoTajamar;
-  readonly tituloTab = computed(() => this.tab() === 'tablon' ? 'Movilidad compartida' : 'Mis trayectos');
+  readonly etiquetaCorta = etiquetaCorta;
+  readonly formatFechaHora = formatFechaHora;
+  readonly diasResumen = diasResumen;
+  readonly nombreCompleto = nombreCompleto;
+  readonly seleccionado = signal<number | null>(null);
+  readonly activo = computed(() => this.mios().find(t => t.usuario_unido && !t.es_conductor && t.estado_administrativo === 'ACTIVO'));
+  readonly tipos = [
+    { id: '', texto: 'Disponibles' }, { id: 'RECURRENTE', texto: 'Recurrentes' }, { id: 'EVENTO', texto: 'De evento' },
+  ] as const;
+  readonly filtrados = computed(() => {
+    const q = this.busqueda().toLowerCase().trim();
+    return this.tablon().filter(t =>
+      (this.gastosFiltro() === null || t.divide_gastos === this.gastosFiltro()) &&
+      [t.origen.direccion_texto,t.destino.direccion_texto,t.titulo_evento,t.descripcion_reglas]
+        .some(v => v?.toLowerCase().includes(q)));
+  });
+  contar(tipo: TipoTrayecto | '') {
+    return this.filtrados().filter(t => !tipo || t.tipo_trayecto === tipo).length;
+  }
+  readonly visibles = computed(() => this.tab() === 'mios' ? this.mios() :
+    this.filtrados().filter(t => !this.tipoFiltro() || this.tipoFiltro() === t.tipo_trayecto));
+  readonly actual = computed(() => {
+    const t = this.visibles().find(t => t.id_trayecto === this.seleccionado()) ?? this.visibles()[0];
+    return this.mios().find(m => m.id_trayecto === t?.id_trayecto) ?? t;
+  });
+  readonly puntos = computed<MapaPunto[]>(() => {
+    const t = this.actual();
+    if (!t) return [];
+    return [
+      { lat: +t.origen.latitud, lng: +t.origen.longitud, titulo:t.origen.direccion_texto, tipo:'origen' },
+      { lat: +t.destino.latitud, lng: +t.destino.longitud, titulo:t.destino.direccion_texto, tipo:'destino' },
+    ];
+  });
+  seleccionar(id: number, panel: HTMLElement) {
+    this.seleccionado.set(id);
+    if (window.innerWidth < 1280) requestAnimationFrame(() => panel.scrollIntoView({behavior: 'smooth'}));
+    else panel.scrollTop = 0;
+  }
 
   constructor() {
     void this.cargarInicial();
@@ -73,32 +111,6 @@ export class TrayectosLista {
     } finally {
       this.cargando.set(false);
     }
-  }
-
-  async aplicarFiltros(): Promise<void> {
-    this.cargando.set(true);
-    this.error.set(null);
-    try {
-      if (this.tab() === 'tablon') {
-        const items = await this.api.getTrayectos({
-          q: this.busqueda().trim(),
-          tipo_trayecto: this.tipoFiltro(),
-          divide_gastos: this.gastosFiltro(),
-        }).toPromise();
-        this.tablon.set(items ?? []);
-      } else {
-        this.mios.set(await this.api.getMisTrayectos().toPromise() ?? []);
-      }
-    } catch (err) {
-      this.error.set(extraerMensajeError(err));
-    } finally {
-      this.cargando.set(false);
-    }
-  }
-
-  cambiarTab(tab: 'tablon' | 'mios'): void {
-    this.tab.set(tab);
-    void this.aplicarFiltros();
   }
 
   abrirCrear(): void {
@@ -162,7 +174,11 @@ export class TrayectosLista {
     };
     this.creando.set(true);
     try {
-      await this.api.crearTrayecto(payload).toPromise();
+      const nuevo = await this.api.crearTrayecto(payload).toPromise();
+      this.seleccionado.set(nuevo?.id_trayecto ?? null);
+      this.busqueda.set('');
+      this.tipoFiltro.set('');
+      this.gastosFiltro.set(null);
       this.modalCrear.set(false);
       this.toast.ok('Trayecto publicado');
       await this.cargarInicial();
@@ -173,33 +189,4 @@ export class TrayectosLista {
     }
   }
 
-  async unirse(id: number): Promise<void> {
-    try {
-      await this.api.unirseTrayecto(id).toPromise();
-      this.toast.ok('Te has unido al trayecto');
-      await this.cargarInicial();
-    } catch (err) {
-      this.toast.error(extraerMensajeError(err));
-    }
-  }
-
-  async salir(id: number): Promise<void> {
-    try {
-      await this.api.salirTrayecto(id).toPromise();
-      this.toast.ok('Has salido del trayecto');
-      await this.cargarInicial();
-    } catch (err) {
-      this.toast.error(extraerMensajeError(err));
-    }
-  }
-
-  async cancelar(id: number): Promise<void> {
-    try {
-      await this.api.cancelarTrayecto(id).toPromise();
-      this.toast.ok('Trayecto cancelado');
-      await this.cargarInicial();
-    } catch (err) {
-      this.toast.error(extraerMensajeError(err));
-    }
-  }
 }

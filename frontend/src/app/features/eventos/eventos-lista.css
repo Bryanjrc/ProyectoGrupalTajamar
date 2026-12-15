@@ -1,140 +1,26 @@
-.ev-filter {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
-}
-
-.ev-filter__search {
-  flex: 1;
-  min-width: 180px;
-}
-
-.ev-filter__select {
-  width: auto;
-  max-width: 190px;
-}
-
-.ev-filter__view {
-  margin-left: auto;
-  flex: none;
-  background: #e8edf7;
-}
-
-.ev-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.ev-month {
-  overflow: hidden;
-}
-
-.ev-month__head {
-  height: 58px;
-  display: grid;
-  grid-template-columns: 38px 1fr 38px;
-  align-items: center;
-  text-align: center;
-  border-bottom: 1px solid var(--line);
-  padding: 10px 14px;
-}
-
-.ev-month__head h2 {
-  font-size: 17px;
-}
-
-.ev-month__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 12px;
-}
-
-.ev-month__item {
-  min-height: 68px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 8px;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.ev-month__item:hover {
-  border-color: var(--brand);
-  background: var(--brand-softer);
-  text-decoration: none;
-}
-
-.ev-month__day {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: var(--brand-soft);
-  color: var(--brand-strong);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  flex: none;
-}
-
-.ev-month__item > span:last-child {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.ev-month__item strong,
-.ev-month__item small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ev-month__item strong {
-  font-size: 13.5px;
-}
-
-.ev-month__item small {
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-@media (max-width: 800px) {
-  .ev-filter {
-    flex-wrap: wrap;
-  }
-
-  .ev-filter__search {
-    flex-basis: 100%;
-  }
-
-  .ev-filter__select {
-    flex: 1;
-    max-width: none;
-    min-width: 0;
-  }
-
-  .ev-list,
-  .ev-month__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 520px) {
-  .ev-filter { gap: 8px; }
-  .ev-filter__select { font-size: 13px; padding-left: 9px; }
-  .ev-filter__view {
-    width: 100%;
-  }
-
-  .ev-filter__view button {
-    flex: 1;
-    justify-content: center;
-  }
+.search { width:100%; }
+.calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); overflow:hidden; }
+.calendar > strong { text-align:center; font-size:12px; color:var(--ink-2); background:var(--surface-2); padding:8px; }
+.day { min-height:112px; border-top:1px solid var(--line); padding:4px; display:flex; flex-direction:column; gap:4px; }
+.day:not(:nth-child(7n+1)) { border-left:1px solid var(--line); }
+.day > div { display:flex; align-items:center; justify-content:space-between; padding:0 4px; color:var(--ink-2); }
+.out { background:var(--surface-2); opacity:.65; }
+.today { background:#dae5dd66; }
+.today time { width:24px; text-align:center; line-height:24px; background:var(--brand); border-radius:50%; color:white; }
+.today b { font-size:11px; color:var(--brand); }
+.day button { background:var(--brand-soft); border:1px solid var(--line); border-radius:8px; text-align:left; font-size:11px; font-weight:600; padding:4px; overflow-wrap:anywhere; transition:background .12s; }
+.day button.active:not(.hack) { background:var(--brand); color:white; }
+.day button.hack { background:var(--accent-soft); color:#4d2600; }
+.day button:hover,.day button.active,.agenda .active,.agenda button:hover { border-color:var(--brand); }
+.day button.hack:is(:hover,.active) { border-color:var(--accent-strong); box-shadow:0 0 0 1px var(--accent-strong); }
+.agenda { display:grid; gap:8px; }
+.agenda button { display:grid; gap:6px; text-align:left; padding:16px; overflow-wrap:anywhere; }
+.agenda strong { font:600 16px var(--font-display); }
+.agenda .active { background:var(--surface-2); }
+@media(max-width:640px) {
+  .calendar { grid-template-columns:repeat(7,minmax(85px,1fr)); overflow:auto; }
+  .toolbar .controls { gap:3px; justify-content:space-between; }
+  .toolbar .controls strong { font-size:14px; }
+  .pill-group { gap:4px; }
+  .toolbar .pill { padding-inline:6px; }
 }

@@ -22,6 +22,11 @@ export class Login {
   private readonly toast = inject(ToastService);
 
   readonly mostrarDemo = environment.mostrarAyudaDemo;
+  private readonly hoy = new Date();
+  private readonly anio = this.hoy.getFullYear() - Number(this.hoy.getMonth() < 8);
+  readonly periodo = `${this.anio}/${String(this.anio + 1).slice(-2)}`;
+  readonly ayuda = signal(false);
+  recordar = true;
 
   readonly email = signal('');
   readonly password = signal('');
@@ -56,7 +61,7 @@ export class Login {
     }
     this.cargando.set(true);
     try {
-      const res = await this.auth.login(email, password);
+      const res = await this.auth.login(email, password, this.recordar);
       if (res.requiere_seleccion_curso && res.cursos_disponibles.length > 1) {
         this.cursos.set(res.cursos_disponibles);
         this.paso.set('curso');

@@ -1,24 +1,21 @@
-.tr-tabs {
-  display: flex;
-  align-items: center;
-  padding: 8px;
-  margin-bottom: 12px;
+.status { background:var(--brand-soft); }
+.routes { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:24px; align-items:start; }
+.rides,.ride { display:grid; gap:8px; }
+.ride { padding:16px; text-align:left; overflow-wrap:anywhere; color:var(--ink-2); transition:background .12s,border-color .12s; }
+.ride:hover,.ride.active { border-color:var(--brand); }
+.ride.active { background:var(--surface-2); box-shadow:inset 0 0 0 1px var(--brand); }
+.ride strong { font:600 18px/24px var(--font-display); color:var(--ink); }
+.ride code,.driver app-icon:last-child,.route-map code { margin-left:auto; color:var(--brand); }
+.driver { padding-top:10px; border-top:1px solid var(--line); font-size:12px; }
+.route-map { padding:8px; position:sticky; top:88px; background:var(--surface-2); overflow:hidden; }
+.route-map h2,.legend { display:flex; align-items:center; gap:8px; font-size:16px; padding:4px 8px 12px; }
+.legend { padding:10px 8px 2px; font-size:12px; }
+.legend span { background:var(--brand); }
+.legend span:last-child { background:var(--accent); margin-left:12px; }
+@media(max-width:900px) {
+  .routes { grid-template-columns:minmax(0,1fr); }
+  .route-map { position:static; }
 }
-
-.tr-filter {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) 170px 170px;
-  gap: 8px;
-  padding: 10px;
-  margin-bottom: 14px;
-}
-
-.tr-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-}
-
 .tr-modal {
   max-width: 980px;
 }
@@ -119,33 +116,5 @@
 }
 
 @media (max-width: 980px) {
-  .tr-list {
-    grid-template-columns: 1fr;
-  }
-
-  .tr-create-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .tr-modal {
-    max-height: 94vh;
-  }
-}
-
-@media (max-width: 620px) {
-  .tr-filter {
-    grid-template-columns: 1fr;
-  }
-
-  .tr-tabs {
-    overflow-x: auto;
-  }
-
-  .tr-tabs .segmented {
-    width: 100%;
-  }
-
-  .tr-tabs .segmented button {
-    flex: 1;
-  }
+  .tr-create-grid { grid-template-columns: minmax(0,1fr); }
 }

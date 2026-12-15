@@ -89,7 +89,7 @@ export class MapView implements AfterViewInit, OnDestroy {
       return;
     }
     for (const p of validos) {
-      const color = p.tipo === 'destino' ? '#f59e0b' : p.tipo === 'origen' ? '#0e6b74' : '#2563eb';
+      const color = p.tipo === 'destino' ? '#d97707' : '#00543a';
       const marker = L.marker([p.lat, p.lng], { icon: this.pinIcon(color), keyboard: false });
       if (p.titulo) {
         const label = document.createElement('span');
@@ -101,7 +101,7 @@ export class MapView implements AfterViewInit, OnDestroy {
     if (validos.length >= 2) {
       L.polyline(
         validos.map((p) => [p.lat, p.lng] as [number, number]),
-        { color: '#0e6b74', weight: 3, opacity: 0.7, dashArray: '6 8' },
+        { color: '#00543a', weight: 3, opacity: 0.8, dashArray: '6 8' },
       ).addTo(this.capa);
     }
     if (validos.length === 1) {

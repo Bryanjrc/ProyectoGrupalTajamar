@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -53,7 +53,17 @@ export class TrayectoDetalle {
   readonly iniciales = iniciales;
   readonly nombreCompleto = nombreCompleto;
 
-  constructor() {
+  readonly inicial = input<TrayectoRespuesta>();
+  readonly actualizado = output<void>();
+  readonly otroTrayecto = input(false);
+
+  ngOnInit() {
+    const seleccionado = this.inicial();
+    if (seleccionado) {
+      this.trayecto.set(seleccionado);
+      this.cargando.set(false);
+      return;
+    }
     const id = Number(this.route.snapshot.paramMap.get('id'));
     void this.cargar(id);
   }
@@ -77,6 +87,7 @@ export class TrayectoDetalle {
     try {
       this.trayecto.set(await this.api.unirseTrayecto(t.id_trayecto).toPromise() ?? t);
       this.toast.ok('Te has unido al trayecto');
+      this.actualizado.emit();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
     } finally {
@@ -92,6 +103,7 @@ export class TrayectoDetalle {
       await this.api.salirTrayecto(t.id_trayecto).toPromise();
       await this.cargar(t.id_trayecto);
       this.toast.ok('Has salido del trayecto');
+      this.actualizado.emit();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
     } finally {
@@ -106,6 +118,7 @@ export class TrayectoDetalle {
     try {
       this.trayecto.set(await this.api.cancelarTrayecto(t.id_trayecto).toPromise() ?? t);
       this.toast.ok('Trayecto cancelado');
+      this.actualizado.emit();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
     } finally {

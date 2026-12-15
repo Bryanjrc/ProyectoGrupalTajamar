@@ -162,7 +162,7 @@ export class LocationPicker implements AfterViewInit, OnDestroy {
         radius: 5,
         color: '#ffffff',
         weight: 2,
-        fillColor: '#0e6b74',
+        fillColor: '#00543a',
         fillOpacity: 0.85,
       });
       const label = document.createElement('span');
@@ -174,7 +174,7 @@ export class LocationPicker implements AfterViewInit, OnDestroy {
   }
 
   private pinIcon(): L.DivIcon {
-    const color = this.tipo() === 'destino' ? '#f59e0b' : '#0e6b74';
+    const color = this.tipo() === 'destino' ? '#d97707' : '#00543a';
     return L.divIcon({
       className: 'cf-map-pin',
       html: `<svg width="32" height="40" viewBox="0 0 32 40" xmlns="http://www.w3.org/2000/svg"><path d="M16 1C8.3 1 2 7.2 2 14.9 2 25 16 39 16 39s14-14 14-24.1C30 7.2 23.7 1 16 1Z" fill="${color}" stroke="#fff" stroke-width="2.5"/><circle cx="16" cy="15" r="5" fill="#fff"/></svg>`,

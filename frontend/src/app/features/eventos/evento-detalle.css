@@ -8,9 +8,7 @@
 
 .ed-hero {
   padding: 28px 30px 24px;
-  background:
-    radial-gradient(520px 200px at 100% 0%, rgba(14, 107, 116, 0.14), transparent 70%),
-    linear-gradient(145deg, #fbfcfd, #eef4f7);
+  background: var(--surface-2);
   border-bottom: 1px solid var(--line);
 }
 

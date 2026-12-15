@@ -1,107 +1,88 @@
-<div class="page">
-  <header class="page-header campus-banner">
-    <div>
-      <div class="page-header__eyebrow">Tajamar · Campus académico</div>
-      <h1>Calendario de eventos</h1>
-      <p class="page-header__sub">Descubre conferencias y hackathons de tu campus.</p>
-    </div>
-    <button type="button" class="btn btn--primary" (click)="abrirCrear()">
-      <app-icon name="plus" [size]="17" /> Crear evento
-    </button>
-  </header>
-
-  <section class="ev-filter">
-    <div class="ev-filter__search input-group">
-      <span class="input-group__icon"><app-icon name="search" [size]="17" /></span>
-      <input
-        class="input"
-        type="search"
-        placeholder="Buscar eventos…"
-        aria-label="Buscar eventos por título o descripción"
-        [ngModel]="busqueda()"
-        (ngModelChange)="busqueda.set($event)"
-        (keyup.enter)="aplicarFiltros()"
-        (search)="aplicarFiltros()"
-      />
-    </div>
-
-    <select class="select ev-filter__select" [ngModel]="tipoFiltro()" (ngModelChange)="tipoFiltro.set($event); aplicarFiltros()">
-      <option value="">Todos los tipos</option>
-      <option value="CONFERENCIA">Conferencias</option>
-      <option value="HACKATHON">Hackathons</option>
-    </select>
-
-    <select class="select ev-filter__select" [ngModel]="etiquetaFiltro()" (ngModelChange)="etiquetaFiltro.set($event ? +$event : null); aplicarFiltros()">
-      <option [ngValue]="null">Todas las etiquetas</option>
-      @for (e of etiquetasFiltro(); track e.id_etiqueta) {
-        <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option>
-      }
-    </select>
-
-    <div class="segmented ev-filter__view">
-      <button type="button" [class.is-active]="vista() === 'lista'" (click)="vista.set('lista'); aplicarFiltros()">
-        <app-icon name="menu" [size]="14" /> Lista
-      </button>
-      <button type="button" [class.is-active]="vista() === 'calendario'" (click)="vista.set('calendario'); aplicarFiltros()">
-        <app-icon name="calendar" [size]="14" /> Mes
-      </button>
-    </div>
-  </section>
-
-  @if (cargando()) {
-    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando eventos…</div>
-  } @else if (error()) {
-    <div class="alert alert--error"><app-icon name="alert" [size]="18" />{{ error() }}</div>
-  } @else {
-    @if (vista() === 'lista') {
-      @if (eventos().length) {
-        <div class="ev-list">
-          @for (e of eventos(); track e.id_evento) {
-            <app-evento-card [evento]="e" />
-          }
+<div class="workspace">
+  <div class="stage">
+    <header class="page-header">
+      <div>
+        <h1>Calendario académico y eventos</h1>
+        <p class="page-header__sub">Conferencias con asistencia pública y hackathons con grupos de hasta 4 alumnos.</p>
+      </div>
+      <button class="btn btn--primary" (click)="abrirCrear()" [disabled]="cargando()"><app-icon name="plus" [size]="18" /> Crear evento</button>
+    </header>
+    <section class="toolbar card">
+      <div class="pill-group" role="group" aria-label="Tipo de evento">
+        @for (tipo of tipos; track tipo.id) {
+          <button class="pill" [class.is-active]="tipoFiltro()===tipo.id" [attr.aria-pressed]="tipoFiltro()===tipo.id" (click)="tipoFiltro.set(tipo.id)">{{ tipo.texto }} ({{ contar(tipo.id) }})</button>
+        }
+      </div>
+      <div class="controls">
+        @if (vista()==='calendario') {
+          <button class="icon-btn" aria-label="Mes anterior" (click)="moverMes(-1)"><app-icon name="chevron-left" [size]="16" /></button>
+          <strong>{{ tituloMes() }}</strong>
+          <button class="icon-btn" aria-label="Mes siguiente" (click)="moverMes(1)"><app-icon name="chevron-right" [size]="16" /></button>
+        }
+        <div class="segmented">
+          <button [class.is-active]="vista()==='calendario'" (click)="vista.set('calendario')">Mes</button>
+          <button [class.is-active]="vista()==='lista'" (click)="vista.set('lista')">Agenda</button>
         </div>
-      } @else {
-        <div class="empty">
-          <span class="empty__icon"><app-icon name="calendar" [size]="23" /></span>
-          <h3>No hay eventos</h3>
-          <p>Prueba a cambiar los filtros o crea el primer evento.</p>
-          <button type="button" class="btn btn--secondary btn--sm" (click)="abrirCrear()">Crear evento</button>
+      </div>
+      <div class="controls search">
+        <div class="input-group">
+          <span class="input-group__icon"><app-icon name="search" [size]="16" /></span>
+          <input class="input" type="search" aria-label="Buscar eventos" placeholder="Buscar eventos…" [(ngModel)]="busqueda" />
         </div>
-      }
-    } @else {
-      <section class="ev-month card">
-        <header class="ev-month__head">
-          <button type="button" class="icon-btn" (click)="moverMes(-1)" aria-label="Mes anterior"><app-icon name="chevron-left" [size]="18" /></button>
-          <h2>{{ tituloMes() }}</h2>
-          <button type="button" class="icon-btn" (click)="moverMes(1)" aria-label="Mes siguiente"><app-icon name="chevron-right" [size]="18" /></button>
-        </header>
-        @if (eventos().length) {
-          <div class="ev-month__grid">
-            @for (e of eventos(); track e.id_evento) {
-              <a class="ev-month__item" [href]="'/eventos/' + e.id_evento">
-                <span class="ev-month__day">{{ e.fecha_inicio.slice(8, 10) }}</span>
-                <span>
-                  <strong>{{ e.titulo }}</strong>
-                  <small>{{ e.nombre_etiqueta }} · {{ e.tipo_evento === 'HACKATHON' ? 'Hackathon' : 'Conferencia' }}</small>
-                </span>
-              </a>
+        <select class="select" aria-label="Etiqueta" [(ngModel)]="etiquetaFiltro">
+          <option [ngValue]="null">Todas las etiquetas</option>
+          @for (e of etiquetasFiltro(); track e.id_etiqueta) { <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option> }
+        </select>
+      </div>
+    </section>
+    @if (cargando()) {
+      <div class="loading-block">Cargando eventos…</div>
+    } @else if (error()) {
+      <div class="alert alert--error">{{ error() }}</div>
+    } @else if (vista()==='calendario') {
+      <section class="calendar card" aria-label="Calendario mensual">
+        @for (d of ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom']; track d) { <strong>{{ d }}</strong> }
+        @for (dia of dias(); track dia.iso) {
+          <div class="day" [class.out]="dia.fuera" [class.today]="dia.iso===hoy">
+            <div><time [attr.datetime]="dia.iso">{{ dia.numero }}</time>@if (dia.iso===hoy) { <b>Hoy</b> }</div>
+            @for (e of dia.eventos; track e.id_evento) {
+              <button [title]="e.titulo" [class.hack]="e.tipo_evento==='HACKATHON'" [class.active]="actual()?.id_evento===e.id_evento" (click)="seleccionar(e.id_evento,panel)">
+                {{ e.tipo_evento==='HACKATHON' ? 'Hackathon' : 'Conf.' }}: {{ e.titulo }}
+              </button>
             }
           </div>
-        } @else {
-          <div class="empty"><h3>Mes sin eventos</h3><p>No hay actividades registradas en {{ tituloMes() }}.</p></div>
         }
       </section>
+    } @else {
+      <section class="agenda" aria-label="Agenda">
+        @for (e of visibles(); track e.id_evento) {
+          <button class="card" [class.active]="actual()?.id_evento===e.id_evento" (click)="seleccionar(e.id_evento,panel)">
+            <div class="controls">
+              <span class="badge" [class.badge--amber]="e.tipo_evento==='HACKATHON'" [class.badge--teal]="e.tipo_evento==='CONFERENCIA'">{{ e.tipo_evento==='HACKATHON' ? 'Hackathon' : 'Conferencia' }}</span>
+              <span class="badge">{{ e.nombre_etiqueta }}</span>
+            </div>
+            <strong>{{ e.titulo }}</strong>
+            <time>{{ formatRango(e.fecha_inicio,e.fecha_fin) }}</time>
+            @if (e.ubicacion) { <span>{{ e.ubicacion }}</span> }
+          </button>
+        } @empty { <p class="empty">No hay eventos con estos filtros.</p> }
+      </section>
     }
-  }
+  </div>
+  <aside class="inspector" #panel aria-label="Detalle del evento">
+    @for (e of actual() ? [actual()] : []; track e.id_evento) {
+      <a class="inspector-link" [routerLink]="['/eventos',e.id_evento]">Abrir evento <app-icon name="arrow-right" [size]="16" /></a>
+      <app-evento-detalle [inicial]="e" (actualizado)="actualizarEvento($event)" />
+    } @empty { <p class="muted">Selecciona un evento en el calendario.</p> }
+  </aside>
 </div>
-
 @if (modalCrear()) {
   <div class="modal-backdrop" role="presentation" (click)="cerrarCrear()">
     <section class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="crear-evento-title" (click)="$event.stopPropagation()">
       <header class="modal__head">
         <div>
           <div class="page-header__eyebrow">Nuevo evento</div>
-          <h2 id="crear-evento-title">Crear actividad</h2>
+          <h2 id="crear-evento-title">Publicar nuevo evento</h2>
         </div>
         <button type="button" class="icon-btn" (click)="cerrarCrear()" aria-label="Cerrar"><app-icon name="x" [size]="18" /></button>
       </header>

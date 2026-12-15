@@ -1,78 +1,76 @@
-<div class="page">
-  <header class="page-header campus-banner">
-    <div>
-      <div class="page-header__eyebrow">Movilidad del campus</div>
-      <h1>{{ tituloTab() }}</h1>
-      <p class="page-header__sub">Encuentra compañeros de ruta y comparte coche.</p>
-    </div>
-    <button type="button" class="btn btn--primary" (click)="abrirCrear()"><app-icon name="plus" [size]="17" /> Publicar trayecto</button>
-  </header>
-
-  <section class="tr-tabs card">
-    <div class="segmented">
-      <button type="button" [class.is-active]="tab() === 'tablon'" (click)="cambiarTab('tablon')"><app-icon name="map" [size]="14" /> Tablón público</button>
-      <button type="button" [class.is-active]="tab() === 'mios'" (click)="cambiarTab('mios')"><app-icon name="route" [size]="14" /> Mis trayectos</button>
-    </div>
-  </section>
-
-  @if (tab() === 'tablon') {
-    <section class="tr-filter card">
-      <div class="tr-filter__search input-group">
-        <span class="input-group__icon"><app-icon name="search" [size]="17" /></span>
-        <input class="input" type="search" placeholder="Origen, destino o descripción…" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" (keyup.enter)="aplicarFiltros()" />
+<div class="workspace">
+  <div class="stage">
+    <header class="page-header">
+      <div>
+        <h1>Trayectos compartidos al campus</h1>
+        <p class="page-header__sub">Unión directa sin reservas. Máximo un trayecto activo por pasajero. Los completos se ocultan del listado público.</p>
       </div>
-      <select class="select" [ngModel]="tipoFiltro()" (ngModelChange)="tipoFiltro.set($event); aplicarFiltros()">
-        <option value="">Todos los tipos</option>
-        <option value="RECURRENTE">Recurrentes</option>
-        <option value="EVENTO">De eventos</option>
-      </select>
-      <select class="select" [ngModel]="gastosFiltro()" (ngModelChange)="gastosFiltro.set($event === '' ? null : $event === 'true'); aplicarFiltros()">
-        <option [ngValue]="null">Cualquier gasto</option>
-        <option [ngValue]="true">Gastos compartidos</option>
-        <option [ngValue]="false">Sin división</option>
-      </select>
-    </section>
-  }
-
-  @if (cargando()) {
-    <div class="loading-block"><span class="spinner spinner--dark"></span>Cargando trayectos…</div>
-  } @else if (error()) {
-    <div class="alert alert--error"><app-icon name="alert" [size]="18" />{{ error() }}</div>
-  } @else {
-    @if (tab() === 'tablon') {
-      @if (tablon().length) {
-        <div class="tr-list">
-          @for (t of tablon(); track t.id_trayecto) {
-            <app-trayecto-card [trayecto]="t" [modo]="'tablon'" [idCursoActual]="idCursoActual()" (unirse)="unirse(t.id_trayecto)" />
-          }
-        </div>
-      } @else {
-        <div class="empty">
-          <span class="empty__icon"><app-icon name="car" [size]="23" /></span>
-          <h3>No hay trayectos publicados</h3>
-          <p>Prueba a ampliar los filtros o publica el primer trayecto.</p>
-          <button type="button" class="btn btn--secondary btn--sm" (click)="abrirCrear()">Publicar trayecto</button>
-        </div>
-      }
-    } @else {
-      @if (mios().length) {
-        <div class="tr-list">
-          @for (t of mios(); track t.id_trayecto) {
-            <app-trayecto-card [trayecto]="t" [modo]="'mios'" [idCursoActual]="idCursoActual()" (salir)="salir(t.id_trayecto)" (cancelar)="cancelar(t.id_trayecto)" />
-          }
-        </div>
-      } @else {
-        <div class="empty">
-          <span class="empty__icon"><app-icon name="route" [size]="23" /></span>
-          <h3>Aún no tienes trayectos</h3>
-          <p>Únete a una ruta desde el tablón o crea una nueva.</p>
-          <button type="button" class="btn btn--secondary btn--sm" (click)="cambiarTab('tablon')">Ir al tablón</button>
-        </div>
-      }
+      <button class="btn btn--primary" (click)="abrirCrear()"><app-icon name="plus" [size]="18" /> Publicar trayecto</button>
+    </header>
+    @if (activo(); as t) {
+      <section class="toolbar card status">
+        <strong>Tu trayecto activo: {{ etiquetaCorta(t.origen.direccion_texto) }} → {{ etiquetaCorta(t.destino.direccion_texto) }}</strong>
+        <button class="btn btn--secondary btn--sm" (click)="tab.set('mios'); seleccionar(t.id_trayecto,panel)">Ver mi trayecto</button>
+      </section>
     }
-  }
+    <section class="toolbar card">
+      <div class="pill-group">
+        @for (tipo of tipos; track tipo.id) {
+          <button class="pill" [class.is-active]="tab()==='tablon' && tipoFiltro()===tipo.id" (click)="tab.set('tablon'); tipoFiltro.set(tipo.id)">
+            {{ tipo.texto }} ({{ contar(tipo.id) }})
+          </button>
+        }
+        <button class="pill" [class.is-active]="tab()==='mios'" (click)="tab.set('mios')">Mis trayectos ({{ mios().length }})</button>
+      </div>
+      @if (tab()==='tablon') {
+        <div class="controls">
+          <div class="input-group">
+            <span class="input-group__icon"><app-icon name="search" [size]="16" /></span>
+            <input class="input" type="search" placeholder="Buscar origen o parada…" aria-label="Buscar trayectos" [(ngModel)]="busqueda" />
+          </div>
+          <select class="select" aria-label="Gastos" [(ngModel)]="gastosFiltro">
+            <option [ngValue]="null">Cualquier gasto</option>
+            <option [ngValue]="true">Gastos compartidos</option>
+            <option [ngValue]="false">Sin división</option>
+          </select>
+        </div>
+      }
+    </section>
+    @if (cargando()) { <div class="loading-block">Cargando trayectos…</div> }
+    @else if (error()) { <p class="alert alert--error">{{ error() }}</p> }
+    @else {
+      <div class="routes">
+        <section class="rides" aria-label="Listado de trayectos">
+          @for (t of visibles(); track t.id_trayecto) {
+            <button class="ride card" [class.active]="actual()?.id_trayecto===t.id_trayecto" (click)="seleccionar(t.id_trayecto,panel)">
+              <span class="controls">
+                <span class="badge" [class.badge--amber]="t.tipo_trayecto==='EVENTO'" [class.badge--teal]="t.tipo_trayecto==='RECURRENTE'">{{ t.tipo_trayecto==='EVENTO' ? 'De evento' : 'Recurrente' }}</span>
+                @if (t.divide_gastos) { <span class="badge">Gastos compartidos</span> }
+                <code>{{ t.plazas_disponibles }}/{{ t.plazas_totales }} libres</code>
+              </span>
+              <strong>{{ etiquetaCorta(t.origen.direccion_texto) }} → {{ etiquetaCorta(t.destino.direccion_texto) }}</strong>
+              <time><app-icon name="clock" [size]="15" /> {{ formatFechaHora(t.fecha_hora_salida) }}</time>
+              @if (t.dias_recurrencia.length) { <span>{{ diasResumen(t.dias_recurrencia) }}</span> }
+              @if (t.titulo_evento) { <span>{{ t.titulo_evento }}</span> }
+              <span class="controls driver"><app-icon name="user" [size]="16" /> {{ nombreCompleto(t.conductor) }} <app-icon name="chevron-right" [size]="18" /></span>
+            </button>
+          } @empty { <p class="empty">{{ tab()==='mios' ? 'Aún no tienes trayectos.' : 'No hay trayectos disponibles con estos filtros.' }}</p> }
+        </section>
+        <section class="card route-map">
+          <h2><app-icon name="map" [size]="18" /> Mapa de rutas <code>Madrid</code></h2>
+          <app-map-view [puntos]="puntos()" [altura]="310" />
+          <div class="legend"><span class="dot"></span> Origen <span class="dot"></span> Destino</div>
+        </section>
+      </div>
+    }
+  </div>
+  <aside class="inspector" #panel aria-label="Detalle del trayecto">
+    @for (t of actual() && !cargando() ? [actual()] : []; track t.id_trayecto) {
+      <a class="inspector-link" [routerLink]="['/trayectos',t.id_trayecto]">Abrir trayecto <app-icon name="arrow-right" [size]="16" /></a>
+      <app-trayecto-detalle [inicial]="t" [otroTrayecto]="!!activo() && activo()?.id_trayecto !== t.id_trayecto" (actualizado)="cargarInicial()" />
+    } @empty { <p class="muted">Selecciona un trayecto para ver su detalle.</p> }
+  </aside>
 </div>
-
 @if (modalCrear()) {
   <div class="modal-backdrop" role="presentation" (click)="modalCrear.set(false)">
     <section class="modal modal--wide tr-modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">

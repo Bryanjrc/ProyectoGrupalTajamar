@@ -1,31 +1,36 @@
 <div class="login">
-  <section class="login__brand">
-    <div class="login__brand-top">
-      <img src="favicon.svg" width="46" height="46" alt="" />
+  <header><div class="login-bar">
+    <div class="wordmark"><img src="favicon.svg" width="36" height="36" alt="" />
+      <div>Tajamar<small>CampusFlow</small></div>
+    </div>
+    <span>Portal Académico · Curso {{ periodo }}</span>
+  </div></header>
+  <main>
+    <section class="intro">
+      <span class="badge badge--teal"><app-icon name="shield" [size]="16" />Acceso exclusivo alumnos Tajamar</span>
       <div>
-        <div class="login__brand-name">CampusFlow</div>
-        <div class="login__brand-sub">Tajamar</div>
+        <h1>Movilidad compartida y calendario del campus en un solo lugar.</h1>
+        <p>Inicia sesión con tu cuenta institucional para apuntarte a conferencias, formar equipos de hackathon y compartir trayectos diarios hasta Vallecas con compañeros verificados.</p>
       </div>
-    </div>
-
-    <div class="login__hero">
-      <h1>Tu campus,<br />más conectado.</h1>
-      <p>
-        Descubre eventos, forma tu equipo para el próximo hackathon y comparte trayectos con tus compañeros.
-      </p>
-    </div>
-
-  </section>
-
-  <section class="login__panel">
-    <div class="login__card">
+      <div class="features">
+        <article class="card">
+          <app-icon name="calendar" [size]="22" />
+          <h2>Eventos y Hackathons</h2>
+          <p>Unión directa sin esperas y privacidad automática al completar grupos de 4.</p>
+        </article>
+        <article class="card">
+          <app-icon name="car" [size]="22" />
+          <h2>Carpooling Tajamar</h2>
+          <p>Trayectos recurrentes o de evento vinculados a tu clave <code>IDCURSOSTAJAMAR</code>.</p>
+        </article>
+      </div>
+    </section>
+    <section class="login__card card">
       @if (paso() === 'login') {
         <div class="login__head">
-          <span class="badge badge--teal"><app-icon name="shield" [size]="13" />Acceso institucional</span>
-          <h2>Inicia sesión</h2>
-          <p class="muted">Usa tu correo de Tajamar y tu contraseña habitual.</p>
+          <h2>Iniciar sesión</h2>
+          <p>Introduce tu correo institucional de Tajamar para acceder.</p>
         </div>
-
         <form (ngSubmit)="enviar()" novalidate>
           <div class="field">
             <label for="login-email">Correo institucional</label>
@@ -46,15 +51,18 @@
           </div>
 
           <div class="field">
-            <label for="login-password">Contraseña</label>
+            <div class="row"><label for="login-password">Contraseña</label>
+              <button class="linklike" type="button" (click)="ayuda.set(!ayuda())" [attr.aria-expanded]="ayuda()">¿Olvidaste tu clave?</button>
+            </div>
+            @if (ayuda()) { <p class="small">Solicita al centro el restablecimiento de tu contraseña institucional de Tajamar.</p> }
             <div class="input-group">
-              <span class="input-group__icon"><app-icon name="key" [size]="17" /></span>
+              <span class="input-group__icon"><app-icon name="lock" [size]="17" /></span>
               <input
                 id="login-password"
                 class="input login__password"
                 [type]="verPassword() ? 'text' : 'password'"
                 name="password"
-                placeholder="••••••••"
+                placeholder="Introduce tu contraseña"
                 autocomplete="current-password"
                 [ngModel]="password()"
                 (ngModelChange)="password.set($event)"
@@ -78,11 +86,12 @@
             </div>
           }
 
-          <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="cargando()">
+          <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Mantener sesión iniciada</label>
+          <button type="submit" class="btn btn--primary btn--block" [disabled]="cargando()">
             @if (cargando()) {
               <span class="spinner"></span> Comprobando credenciales…
             } @else {
-              Entrar en CampusFlow <app-icon name="arrow-right" [size]="18" />
+              Entrar a CampusFlow
             }
           </button>
         </form>
@@ -143,6 +152,10 @@
           <app-icon name="arrow-left" [size]="16" /> Volver al inicio de sesión
         </button>
       }
-    </div>
-  </section>
+    </section>
+  </main>
+  <footer><div class="login-bar">
+    <span>Centro Educativo Tajamar · C/ Pío Felipe 12, Madrid</span>
+    <span>Autenticación JWT · FastAPI + SQL Server</span>
+  </div></footer>
 </div>

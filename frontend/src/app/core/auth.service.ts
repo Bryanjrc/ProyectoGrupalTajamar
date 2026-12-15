@@ -41,6 +41,7 @@ export class AuthService {
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
 
+  private recordar = true;
   private readonly _sesion = signal<SesionGuardada | null>(this.cargarSesionInicial());
   private readonly _perfil = signal<MeResponse | null>(this._sesion()?.perfil ?? null);
   private readonly _cargandoPerfil = signal(false);
@@ -84,11 +85,13 @@ export class AuthService {
 
   private cargarSesionInicial(): SesionGuardada | null {
     try {
-      const raw = localStorage.getItem(CLAVE_SESION);
+      this.recordar = !sessionStorage.getItem(CLAVE_SESION);
+      const storage = this.recordar ? localStorage : sessionStorage;
+      const raw = storage.getItem(CLAVE_SESION);
       if (!raw) return null;
       const sesion = JSON.parse(raw) as SesionGuardada;
       if (!sesion?.access_token || !tokenVigente(sesion.access_token)) {
-        localStorage.removeItem(CLAVE_SESION);
+        storage.removeItem(CLAVE_SESION);
         return null;
       }
       return sesion;
@@ -100,15 +103,17 @@ export class AuthService {
   private persistir(sesion: SesionGuardada | null): void {
     this._sesion.set(sesion);
     try {
-      if (sesion) localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
-      else localStorage.removeItem(CLAVE_SESION);
+      if (!sesion || this.recordar) sessionStorage.removeItem(CLAVE_SESION);
+      if (!sesion || !this.recordar) localStorage.removeItem(CLAVE_SESION);
+      if (sesion) (this.recordar ? localStorage : sessionStorage).setItem(CLAVE_SESION, JSON.stringify(sesion));
     } catch {
       /* almacenamiento no disponible */
     }
   }
 
-  async login(userName: string, password: string): Promise<LoginResponse> {
+  async login(userName: string, password: string, recordar = true): Promise<LoginResponse> {
     const res = await firstValueFrom(this.api.login(userName.trim(), password));
+    this.recordar = recordar;
     const sesion: SesionGuardada = {
       access_token: res.access_token,
       role: res.role,

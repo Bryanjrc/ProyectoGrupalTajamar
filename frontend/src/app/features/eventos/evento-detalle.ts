@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
@@ -40,7 +40,21 @@ export class EventoDetalle {
   readonly nombreCompleto = nombreCompleto;
   readonly colorAvatar = colorAvatar;
 
-  constructor() {
+  readonly inicial = input<Evento>();
+  readonly actualizado = output<Evento>();
+
+  private actualizar(evento: Evento) {
+    this.evento.set(evento);
+    this.actualizado.emit(evento);
+  }
+
+  ngOnInit() {
+    const seleccionado = this.inicial();
+    if (seleccionado) {
+      this.evento.set(seleccionado);
+      this.cargando.set(false);
+      return;
+    }
     const id = Number(this.route.snapshot.paramMap.get('id'));
     void this.cargar(id);
   }
@@ -49,7 +63,8 @@ export class EventoDetalle {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      this.evento.set(await this.api.getEvento(id).toPromise() ?? null);
+      const evento = await this.api.getEvento(id).toPromise();
+      if (evento) this.actualizar(evento);
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -62,7 +77,7 @@ export class EventoDetalle {
     if (!e || this.actuando()) return;
     this.actuando.set(true);
     try {
-      this.evento.set(await this.api.inscribirseConferencia(e.id_evento).toPromise() ?? e);
+      this.actualizar(await this.api.inscribirseConferencia(e.id_evento).toPromise() ?? e);
       this.toast.ok('Inscripción registrada');
     } catch (err) {
       this.toast.error(extraerMensajeError(err));

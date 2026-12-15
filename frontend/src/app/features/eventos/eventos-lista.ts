@@ -5,13 +5,15 @@ import { AuthService } from '../../core/auth.service';
 import { extraerMensajeError, claveMes, nombreMes, sumarMeses, isoDiaLocal, desdeInputDatetimeLocal } from '../../core/format';
 import { Etiqueta, Evento, EventoCreate, TipoEvento } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
-import { EventoCard } from '../../shared/evento-card';
+import { RouterLink } from '@angular/router';
+import { EventoDetalle } from './evento-detalle';
+import { formatRango } from '../../core/format';
 import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'app-eventos-lista',
   standalone: true,
-  imports: [FormsModule, Icon, EventoCard],
+  imports: [FormsModule, Icon, EventoDetalle, RouterLink],
   templateUrl: './eventos-lista.html',
   styleUrl: './eventos-lista.css',
 })
@@ -30,7 +32,7 @@ export class EventosLista {
   readonly misCursos = computed(() => this.etiquetas().filter(e => e.id_curso !== null));
   readonly comunes = computed(() => this.etiquetas().filter(e => e.id_curso === null));
 
-  readonly vista = signal<'lista' | 'calendario'>('lista');
+  readonly vista = signal<'lista' | 'calendario'>(window.innerWidth < 640 ? 'lista' : 'calendario');
   readonly mes = signal(claveMes(new Date()));
   readonly busqueda = signal('');
   readonly tipoFiltro = signal<TipoEvento | ''>('');
@@ -47,10 +49,46 @@ export class EventosLista {
   });
 
   readonly tituloMes = computed(() => nombreMes(this.mes()));
-  readonly eventosMes = computed(() => {
-    const clave = this.mes();
-    return this.eventos().filter((e) => e.fecha_inicio?.slice(0, 7) === clave);
+  readonly hoy = isoDiaLocal(new Date());
+  readonly formatRango = formatRango;
+  readonly seleccionado = signal<number | null>(null);
+  readonly delMes = computed(() => {
+    const q = this.busqueda().trim().toLowerCase();
+    return this.eventos().filter(e =>
+      (this.vista() === 'lista' || (e.fecha_inicio.slice(0,7) <= this.mes() && e.fecha_fin.slice(0,7) >= this.mes())) &&
+      (!this.etiquetaFiltro() || e.id_etiqueta === this.etiquetaFiltro()) &&
+      `${e.titulo} ${e.descripcion ?? ''}`.toLowerCase().includes(q));
   });
+  readonly tipos = [
+    { id: '', texto: 'Todos' }, { id: 'CONFERENCIA', texto: 'Conferencias' }, { id: 'HACKATHON', texto: 'Hackathons' },
+  ] as const;
+  contar(tipo: TipoEvento | '') {
+    return this.delMes().filter(e => !tipo || e.tipo_evento === tipo).length;
+  }
+  readonly visibles = computed(() => this.delMes().filter(e => !this.tipoFiltro() || e.tipo_evento === this.tipoFiltro()));
+  readonly actual = computed(() => this.visibles().find(e => e.id_evento === this.seleccionado()) ?? this.visibles()[0]);
+  readonly dias = computed(() => {
+    const [y, m] = this.mes().split('-').map(Number);
+    const inicio = (new Date(y,m-1,1).getDay()+6)%7;
+    const total = new Date(y,m,0).getDate();
+    return Array.from({length: Math.ceil((inicio + total)/7)*7}, (_, i) => {
+      const fecha = new Date(y,m-1,i-inicio+1);
+      const iso = isoDiaLocal(fecha);
+      const fuera = fecha.getMonth() !== m-1;
+      return { iso, fuera, numero: fecha.getDate(), eventos: fuera ? [] :
+        this.visibles().filter(e => e.fecha_inicio.slice(0,10) <= iso && e.fecha_fin.slice(0,10) >= iso) };
+    });
+  });
+
+  actualizarEvento(evento: Evento) {
+    this.eventos.update(lista => lista.map(e => e.id_evento === evento.id_evento ? evento : e));
+  }
+
+  seleccionar(id: number, panel: HTMLElement) {
+    this.seleccionado.set(id);
+    if (window.innerWidth < 1280) requestAnimationFrame(() => panel.scrollIntoView({behavior: 'smooth'}));
+    else panel.scrollTop = 0;
+  }
 
   constructor() {
     void this.cargarInicial();
@@ -79,29 +117,8 @@ export class EventosLista {
     }
   }
 
-  async aplicarFiltros(): Promise<void> {
-    this.cargando.set(true);
-    this.error.set(null);
-    try {
-      const items = await this.api
-        .getEventos({
-          q: this.busqueda().trim(),
-          tipo_evento: this.tipoFiltro(),
-          id_etiqueta: this.etiquetaFiltro(),
-          mes: this.vista() === 'calendario' ? this.mes() : undefined,
-        })
-        .toPromise();
-      this.eventos.set(items ?? []);
-    } catch (err) {
-      this.error.set(extraerMensajeError(err));
-    } finally {
-      this.cargando.set(false);
-    }
-  }
-
   moverMes(delta: number): void {
     this.mes.set(sumarMeses(this.mes(), delta));
-    void this.aplicarFiltros();
   }
 
   abrirCrear(): void {
@@ -145,7 +162,7 @@ export class EventosLista {
     }
     this.creando.set(true);
     try {
-      await this.api
+      const nuevo = await this.api
         .crearEvento({
           ...f,
           titulo: f.titulo.trim(),
@@ -161,7 +178,8 @@ export class EventosLista {
       this.tipoFiltro.set('');
       this.etiquetaFiltro.set(null);
       this.mes.set(f.fecha_inicio.slice(0, 7));
-      await this.aplicarFiltros();
+      this.seleccionado.set(nuevo?.id_evento ?? null);
+      await this.cargarInicial();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
     } finally {
