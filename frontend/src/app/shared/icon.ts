@@ -3,6 +3,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 
 /** Iconos SVG inline (estilo trazo, 24x24) para no depender de fuentes externas. */
 const ICONOS: Record<string, string> = {
+  layers: '<path d="m2 8 10-5 10 5-10 5zM6 10v6q6 5 12 0v-6m4-2v8"/>',
   calendar:
     '<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   car:
@@ -66,6 +67,7 @@ const ICONOS: Record<string, string> = {
   template: `<span class="icon" [style.width.px]="size()" [style.height.px]="size()" [innerHTML]="svg()"></span>`,
   styles: [
     `
+      :host { display: inline-flex; flex: none; vertical-align: middle; }
       .icon {
         display: inline-flex;
         align-items: center;

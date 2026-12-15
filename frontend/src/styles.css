@@ -2,22 +2,23 @@
    Tajamar CampusFlow · Sistema de diseño global
    ============================================================ */
 :root {
-  --bg: #f2f5f9;
+  --page-width: 1240px;
+  --bg: #f6f8fc;
   --bg-accent: #e8eef5;
   --surface: #ffffff;
   --surface-2: #f8fafc;
   --surface-3: #eef2f7;
-  --ink: #10243a;
-  --ink-2: #33495f;
-  --muted: #6b7f94;
-  --line: #dfe7ef;
-  --line-strong: #c9d5e2;
+  --ink: #14213e;
+  --ink-2: #42516e;
+  --muted: #61708c;
+  --line: #e2e7f1;
+  --line-strong: #d5ddea;
 
-  --brand: #0e6b74;
-  --brand-strong: #0a4f57;
-  --brand-dark: #0d2239;
-  --brand-soft: #e3f2f2;
-  --brand-softer: #f0f8f8;
+  --brand: #2857e7;
+  --brand-strong: #1740bc;
+  --brand-dark: #16284e;
+  --brand-soft: #e8efff;
+  --brand-softer: #f2f6ff;
 
   --accent: #f59e0b;
   --accent-strong: #d97706;
@@ -37,7 +38,7 @@
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 9px;
-  --shadow-sm: 0 1px 2px rgba(16, 36, 58, 0.06);
+  --shadow-sm: 0 3px 12px -5px #25468118;
   --shadow: 0 14px 34px -20px rgba(13, 34, 57, 0.38);
   --shadow-lg: 0 28px 60px -28px rgba(13, 34, 57, 0.45);
 
@@ -62,19 +63,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-body {
-  background-image:
-    radial-gradient(1100px 500px at 85% -10%, rgba(14, 107, 116, 0.09), transparent 60%),
-    radial-gradient(900px 420px at -10% 0%, rgba(13, 34, 57, 0.07), transparent 55%);
-  background-attachment: fixed;
-}
-
 h1, h2, h3, h4 {
   font-family: var(--font-display);
   color: var(--ink);
   line-height: 1.2;
   margin: 0;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
 }
 
 p {
@@ -108,14 +103,14 @@ img {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(14, 107, 116, 0.35);
+  outline: 3px solid #2857e766;
   outline-offset: 2px;
 }
 
 /* ------------------------------ Layout ------------------------------ */
 .page {
   width: 100%;
-  max-width: 1180px;
+  max-width: var(--page-width);
   margin: 0 auto;
   padding: 28px 24px 72px;
 }
@@ -158,6 +153,39 @@ img {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.campus-banner {
+  padding: 30px 38px;
+  border-radius: 22px;
+  background: url('/campus.svg') right bottom / auto 100% no-repeat,
+    linear-gradient(110deg, #1d43c6, #3469ee 49%, #85c7ff);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 21px;
+  margin-bottom: 26px;
+}
+.campus-banner h1 {
+  font-size: clamp(30px, 3.2vw, 42px);
+  color: white;
+  letter-spacing: -.045em;
+}
+.campus-banner .page-header__eyebrow { color: #e2edff; font-size: 11px; margin-bottom: 8px; }
+.campus-banner .page-header__sub { color: #edf4ff; font-size: 15px; }
+.campus-banner .btn--primary { color: var(--brand-strong); background: white; padding: 12px 18px; }
+.campus-banner .btn--primary:hover:not(:disabled) { background: #eaf1ff; }
+@media(max-width: 1080px) {
+  .campus-banner { background-size: 56% auto, cover; }
+}
+@media(max-width: 840px) {
+  .campus-banner { padding: 24px; background-size: 52% auto,cover; }
+  .campus-banner .page-header__sub { max-width: 34ch; }
+}
+@media(max-width: 600px) {
+  .campus-banner { padding: 22px 18px; background-size: 59% auto,cover; border-radius: 18px; }
+  .campus-banner h1 { font-size: clamp(23px,6.6vw,30px); }
+  .campus-banner .page-header__sub { font-size: 14px; max-width: 28ch; }
+  .campus-banner .btn--primary { font-size: 13px; padding: 10px 12px; gap: 4px; }
 }
 
 .muted {
@@ -222,13 +250,13 @@ img {
 }
 
 .btn--primary {
-  background: linear-gradient(180deg, #127a84, var(--brand));
+  background: var(--brand);
   color: #fff;
-  box-shadow: 0 10px 20px -12px rgba(14, 107, 116, 0.85);
+  box-shadow: 0 5px 12px -4px #2857e760;
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #0f6b74, var(--brand-strong));
+  background: var(--brand-strong);
 }
 
 .btn--secondary {
@@ -406,7 +434,7 @@ img {
 .textarea:focus {
   outline: none;
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(14, 107, 116, 0.14);
+  box-shadow: 0 0 0 3px #2857e722;
 }
 
 .textarea {

@@ -1,131 +1,64 @@
-<div class="shell">
-  @if (menuAbierto()) {
-    <button class="shell__backdrop" type="button" (click)="cerrarMenu()" aria-label="Cerrar navegación"></button>
-  }
-
-  <aside class="shell__sidebar" [class.is-open]="menuAbierto()">
-    <a class="shell__brand" routerLink="/eventos" (click)="cerrarMenu()">
-      <span class="shell__brand-mark">
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <path d="M20 42c0-10 8-18 18-18h6v8h-6c-5.5 0-10 4.5-10 10v2h16v8H20v-10z" fill="currentColor" />
-          <circle cx="45" cy="20" r="6" fill="#f59e0b" />
-        </svg>
-      </span>
-      <span>
-        <strong>CampusFlow</strong>
-        <small>Tajamar</small>
-      </span>
+<header (document:keydown.escape)="menu.set(null)" (document:click)="menu.set(null)">
+  <div class="navbar">
+    <a class="brand" routerLink="/eventos">
+      <img src="favicon.svg" width="40" height="40" alt="" />
+      <span>Campus<span>Flow</span></span>
     </a>
-
-    <nav class="shell__nav" aria-label="Navegación principal">
-      <a routerLink="/eventos" routerLinkActive="is-active" (click)="cerrarMenu()">
-        <app-icon name="calendar" [size]="19" />
-        <span>Calendario</span>
+    <nav aria-label="Navegación principal">
+      <a routerLink="/eventos" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <app-icon name="calendar" [size]="18" /> Calendario
       </a>
-      <a routerLink="/trayectos" routerLinkActive="is-active" (click)="cerrarMenu()">
-        <app-icon name="car" [size]="19" />
-        <span>Trayectos</span>
+      <a routerLink="/trayectos" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <app-icon name="car" [size]="19" /> Trayectos
       </a>
-      <a routerLink="/perfil" routerLinkActive="is-active" (click)="cerrarMenu()">
-        <app-icon name="user" [size]="19" />
-        <span>Mi perfil</span>
+      <a routerLink="/perfil" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <app-icon name="user" [size]="18" /> Mi perfil
       </a>
     </nav>
-
-    <div class="shell__course">
-      <span class="shell__course-label">Curso activo</span>
-      <button type="button" class="shell__course-btn" (click)="menuCurso.set(!menuCurso())">
-        <span class="shell__course-code">{{ inicialesCurso() }}</span>
-        <span class="shell__course-copy">
-          <strong>{{ cursoActivo()?.nombre_curso || 'Mi curso' }}</strong>
-          <small>{{ cursoActivo()?.codigo_curso }} · {{ cursoActivo()?.anio_academico }}</small>
-        </span>
+    <div class="actions">
+      <button class="course" type="button" aria-label="Curso activo" [attr.aria-expanded]="menu() === 'curso'"
+              (click)="$event.stopPropagation(); alternar('curso')">
+        <app-icon name="layers" [size]="18" />
+        <span>{{ cursoActivo()?.nombre_curso || 'Mi curso' }}</span>
         <app-icon name="chevron-down" [size]="15" />
       </button>
-
-      @if (menuCurso()) {
-        <div class="shell__course-menu">
+      <button class="user" type="button" [attr.aria-label]="nombreVisible()" [attr.aria-expanded]="menu() === 'usuario'"
+              (click)="$event.stopPropagation(); alternar('usuario')">
+        <span class="avatar">{{ inicialesUsuario() }}</span>
+        <app-icon name="chevron-down" [size]="15" />
+      </button>
+      @if (menu() === 'curso') {
+        <div class="dropdown">
+          <strong>Mis cursos</strong>
           @for (c of cursos(); track c.id_cursos_tajamar) {
-            <button
-              type="button"
-              [class.is-active]="auth.idCursoTajamar() === c.id_cursos_tajamar"
-              (click)="cambiarCurso(c.id_cursos_tajamar)"
-            >
-              <span>
-                <strong>{{ c.nombre_curso }}</strong>
-                <small>{{ c.codigo_curso }} · {{ c.rol }}</small>
-              </span>
+            <button type="button" (click)="cambiarCurso(c.id_cursos_tajamar)">
+              <span>{{ c.nombre_curso }}<small>{{ c.codigo_curso }} · {{ c.anio_academico }} · {{ c.rol }}</small></span>
               @if (auth.idCursoTajamar() === c.id_cursos_tajamar) {
-                <app-icon name="check" [size]="16" />
+                <app-icon name="check" [size]="17" />
               }
             </button>
           }
         </div>
       }
-    </div>
-
-    <div class="shell__sidebar-foot">
-      <span class="shell__health"><span class="dot"></span> Sistema disponible</span>
-    </div>
-  </aside>
-
-  <div class="shell__main">
-    <header class="shell__header">
-      <div class="shell__header-left">
-        <button type="button" class="icon-btn shell__mobile-menu" (click)="menuAbierto.set(!menuAbierto())" aria-label="Abrir navegación">
-          <app-icon name="menu" [size]="21" />
-        </button>
-        <div class="shell__breadcrumb">
-          <span>CampusFlow</span>
-          @if (cursoActivo(); as c) {
-            <app-icon name="chevron-right" [size]="13" />
-            <strong>{{ c.codigo_curso }}</strong>
-          }
+      @if (menu() === 'usuario') {
+        <div class="dropdown">
+          <strong>{{ nombreVisible() }}<small>{{ emailVisible() }}</small></strong>
+          <a routerLink="/perfil"><app-icon name="user" [size]="17" /> Mi perfil</a>
+          <button type="button" class="logout" (click)="cerrarSesion()">
+            <app-icon name="logout" [size]="17" /> Cerrar sesión
+          </button>
         </div>
-      </div>
-
-      <div class="shell__header-right">
-        <button type="button" class="shell__user" (click)="menuUsuario.set(!menuUsuario())">
-          <span class="avatar" [style.background]="colorUsuario()">{{ inicialesUsuario() }}</span>
-          <span class="shell__user-copy">
-            <strong>{{ nombreVisible() }}</strong>
-            <small>{{ emailVisible() }}</small>
-          </span>
-          <app-icon name="chevron-down" [size]="14" />
-        </button>
-
-        @if (menuUsuario()) {
-          <div class="shell__user-menu">
-            <div class="shell__user-menu-head">
-              <span class="avatar avatar--lg" [style.background]="colorUsuario()">{{ inicialesUsuario() }}</span>
-              <span>
-                <strong>{{ nombreVisible() }}</strong>
-                <small>{{ emailVisible() }}</small>
-              </span>
-            </div>
-            <a routerLink="/perfil" (click)="menuUsuario.set(false)">
-              <app-icon name="user" [size]="16" /> Mi perfil
-            </a>
-            <button type="button" (click)="cerrarSesion()">
-              <app-icon name="logout" [size]="16" /> Cerrar sesión
-            </button>
-          </div>
-        }
-      </div>
-    </header>
-
-    <main class="shell__content">
-      <router-outlet />
-    </main>
+      }
+    </div>
   </div>
-
-  <div class="toasts" aria-live="polite">
-    @for (t of toast.toasts(); track t.id) {
-      <div class="toast" [class.toast--error]="t.tipo === 'error'" [class.toast--info]="t.tipo === 'info'">
-        <app-icon [name]="t.tipo === 'error' ? 'alert' : t.tipo === 'info' ? 'info' : 'check'" [size]="17" />
-        <span>{{ t.texto }}</span>
-        <button type="button" (click)="toast.cerrar(t.id)" aria-label="Cerrar"><app-icon name="x" [size]="14" /></button>
-      </div>
-    }
-  </div>
+</header>
+<main><router-outlet /></main>
+<div class="toasts" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div class="toast" [class.error]="t.tipo === 'error'">
+      <app-icon [name]="t.tipo === 'error' ? 'alert' : t.tipo === 'info' ? 'info' : 'check'" [size]="17" />
+      <span>{{ t.texto }}</span>
+      <button type="button" (click)="toast.cerrar(t.id)" aria-label="Cerrar"><app-icon name="x" [size]="16" /></button>
+    </div>
+  }
 </div>

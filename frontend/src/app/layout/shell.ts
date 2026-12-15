@@ -1,11 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
-import {
-  colorAvatar,
-  iniciales,
-  nombreCompleto,
-} from '../core/format';
+import { iniciales } from '../core/format';
 import { ToastService } from '../core/toast.service';
 import { Icon } from '../shared/icon';
 
@@ -21,9 +17,7 @@ export class Shell {
   private readonly router = inject(Router);
   readonly toast = inject(ToastService);
 
-  readonly menuAbierto = signal(false);
-  readonly menuUsuario = signal(false);
-  readonly menuCurso = signal(false);
+  readonly menu = signal<'curso' | 'usuario' | null>(null);
 
   readonly perfil = this.auth.perfil;
   readonly nombreVisible = this.auth.nombreVisible;
@@ -37,30 +31,21 @@ export class Shell {
     return 'CF';
   });
 
-  readonly colorUsuario = computed(() => colorAvatar(this.auth.idCursoTajamar()));
-  readonly inicialesCurso = computed(() => {
-    const c = this.cursoActivo();
-    return c ? c.codigo_curso.replace(/[^A-Z0-9]/gi, '').slice(0, 4).toUpperCase() : 'CF';
-  });
-
   constructor() {
     if (!this.perfil()) {
       void this.auth.refrescarPerfil().catch(() => undefined);
     }
   }
 
-  cerrarMenu(): void {
-    this.menuAbierto.set(false);
+  alternar(tipo: 'curso' | 'usuario'): void {
+    this.menu.update(actual => actual === tipo ? null : tipo);
   }
 
   async cambiarCurso(idCursoTajamar: number): Promise<void> {
-    if (this.auth.idCursoTajamar() === idCursoTajamar) {
-      this.menuCurso.set(false);
-      return;
-    }
+    this.menu.set(null);
+    if (this.auth.idCursoTajamar() === idCursoTajamar) return;
     try {
       await this.auth.seleccionarCurso(idCursoTajamar);
-      this.menuCurso.set(false);
       this.toast.ok('Curso activo actualizado');
       await this.router.navigate(['/eventos']);
     } catch {
@@ -69,9 +54,8 @@ export class Shell {
   }
 
   cerrarSesion(): void {
-    this.menuUsuario.set(false);
+    this.menu.set(null);
     this.auth.cerrarSesion(true);
   }
 
-  readonly nombreCompleto = nombreCompleto;
 }

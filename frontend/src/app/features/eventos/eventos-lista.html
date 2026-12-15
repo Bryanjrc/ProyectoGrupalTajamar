@@ -1,25 +1,27 @@
 <div class="page">
-  <header class="page-header">
+  <header class="page-header campus-banner">
     <div>
-      <div class="page-header__eyebrow">Campus académico</div>
+      <div class="page-header__eyebrow">Tajamar · Campus académico</div>
       <h1>Calendario de eventos</h1>
-      <p class="page-header__sub">Conferencias y hackathons del curso, con etiquetas y asistentes.</p>
+      <p class="page-header__sub">Descubre conferencias y hackathons de tu campus.</p>
     </div>
     <button type="button" class="btn btn--primary" (click)="abrirCrear()">
       <app-icon name="plus" [size]="17" /> Crear evento
     </button>
   </header>
 
-  <section class="ev-filter card">
+  <section class="ev-filter">
     <div class="ev-filter__search input-group">
       <span class="input-group__icon"><app-icon name="search" [size]="17" /></span>
       <input
         class="input"
         type="search"
-        placeholder="Buscar por título o descripción…"
+        placeholder="Buscar eventos…"
+        aria-label="Buscar eventos por título o descripción"
         [ngModel]="busqueda()"
         (ngModelChange)="busqueda.set($event)"
         (keyup.enter)="aplicarFiltros()"
+        (search)="aplicarFiltros()"
       />
     </div>
 

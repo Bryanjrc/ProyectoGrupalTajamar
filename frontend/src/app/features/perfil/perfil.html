@@ -3,7 +3,7 @@
     <div>
       <div class="page-header__eyebrow">Mi cuenta</div>
       <h1>Perfil del alumno</h1>
-      <p class="page-header__sub">Cursos, actividad activa y datos institucionales.</p>
+      <p class="page-header__sub">Tus cursos, actividad y datos institucionales.</p>
     </div>
     <button type="button" class="btn btn--secondary" [disabled]="cargando()" (click)="refrescar()">
       @if (cargando()) { <span class="spinner spinner--dark"></span> } @else { <app-icon name="refresh" [size]="16" /> }
@@ -54,7 +54,7 @@
         }
 
         <section class="profile__section">
-          <h3><app-icon name="route" [size]="17" />Actividad activa</h3>
+          <h3><app-icon name="route" [size]="17" />Mi actividad</h3>
           @if (p.trayecto_activo) {
             <a class="profile__activity" [routerLink]="['/trayectos', p.trayecto_activo.id_trayecto]">
               <span class="profile__activity-icon"><app-icon name="car" [size]="18" /></span>

@@ -7,7 +7,7 @@
   align-items: center;
   gap: 14px;
   padding: 24px;
-  background: linear-gradient(145deg, #fbfcfd, #eef4f7);
+  background: linear-gradient(145deg, #fbfcff, var(--brand-soft));
   border-bottom: 1px solid var(--line);
 }
 
@@ -21,6 +21,7 @@
 }
 
 .profile__hero p {
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -166,9 +167,7 @@
 
 .profile__activity strong,
 .profile__activity small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .profile__activity strong {
@@ -203,6 +202,11 @@
   }
 
   .profile__activity--empty {
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .profile__activity--empty .btn {
+    grid-column: 2;
+    justify-self: start;
   }
 }
