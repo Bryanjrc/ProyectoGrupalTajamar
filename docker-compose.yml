@@ -1,0 +1,23 @@
+services:
+  campusflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DB_URL: ${DB_URL:-sqlite:///./tajamar_campusflow.db}
+      DB_ECHO: ${DB_ECHO:-false}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-true}
+      SEED_CATALOGOS: ${SEED_CATALOGOS:-true}
+      EXTERNAL_AUTH_URL: ${EXTERNAL_AUTH_URL:-https://apicharlasalumnostajamartesting2026.azurewebsites.net/api/Auth/Login}
+      EXTERNAL_AUTH_TIMEOUT: ${EXTERNAL_AUTH_TIMEOUT:-10}
+      JWT_SECRET: ${JWT_SECRET:-cambia-este-secreto-en-produccion}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8000}
+      FRONTEND_DIST_DIR: /app/frontend/dist/frontend/browser
+      EXTERNAL_SYNC_ENABLED: ${EXTERNAL_SYNC_ENABLED:-false}
+      EXTERNAL_SYNC_USERNAME: ${EXTERNAL_SYNC_USERNAME:-}
+      EXTERNAL_SYNC_PASSWORD: ${EXTERNAL_SYNC_PASSWORD:-}
+      EXTERNAL_API_BASE_URL: ${EXTERNAL_API_BASE_URL:-https://apicharlasalumnostajamartesting2026.azurewebsites.net}

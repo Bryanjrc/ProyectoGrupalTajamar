@@ -1,0 +1,363 @@
+# Tajamar CampusFlow — API Backend (FastAPI)
+
+Implementación del backend descrito en la especificación técnica de **Tajamar
+CampusFlow**: calendario académico (conferencias y hackathons) y movilidad
+compartida (trayectos recurrentes o asociados a eventos), con autenticación
+delegada en la API externa de Tajamar y base de datos relacional 3FN.
+
+## Características
+
+- **FastAPI + Pydantic v2 + SQLAlchemy 2.0** con separación por capas
+  (API → servicios → repositorio/modelos).
+- **Login delegado** en `https://apicharlasalumnostajamartesting2026.azurewebsites.net/api/Auth/Login`
+  mediante `httpx.AsyncClient` (timeout 10 s) y emisión de un **JWT propio** con
+  el `IDCURSOSTAJAMAR` activo.
+- **SQL Server** como base de datos objetivo (`pyodbc`), con **SQLite** como modo
+  local de desarrollo/pruebas para poder arrancar sin infraestructura.
+- **Privacidad estricta**:
+  - pasajeros de un trayecto ocultos a usuarios externos;
+  - integrantes de un grupo de hackathon ocultos cuando el grupo está lleno y
+    el solicitante no pertenece a él.
+- **Reglas de concurrencia** con `WITH (UPDLOCK, HOLDLOCK)` en SQL Server,
+  índice único filtrado `UX_Pasajero_Un_Trayecto_Activo` y transacciones
+  serializadas en SQLite (`BEGIN IMMEDIATE`).
+- Códigos HTTP estandarizados: `201`, `400`, `401`, `403`, `404`, `409`, `502`.
+- Pruebas automáticas de autenticación, privacidad, negocio, concurrencia y
+  compilación del bloqueo T-SQL.
+
+## Estructura
+
+```text
+proyecto_tajamar/
+├── app/
+│   ├── main.py                  # FastAPI, CORS, handlers globales, lifespan
+│   ├── core/
+│   │   ├── config.py            # .env: DB_URL, EXTERNAL_AUTH_URL, JWT_SECRET...
+│   │   ├── security.py          # JWT propio y dependencia de sesión
+│   │   └── exceptions.py        # Excepciones de negocio (400/401/403/...)
+│   ├── db/
+│   │   ├── session.py           # Engine + SessionLocal (SQL Server/SQLite)
+│   │   ├── models.py            # Tablas/columnas 3FN y constantes de estado
+│   │   └── seed.py              # Etiquetas y ubicaciones frecuentes
+│   ├── schemas/                 # auth, common, eventos, trayectos
+│   ├── services/                # auth, eventos, trayectos, ubicaciones
+│   └── api/v1/                  # routers /api/v1
+├── sql/
+│   ├── 01_schema_sqlserver.sql  # DDL SQL Server (3FN + índices filtrados)
+│   └── 02_seed_catalogos.sql    # Catálogos iniciales idempotentes
+├── scripts/
+│   ├── seed_demo.py             # Usuarios/eventos/trayectos de demostración
+│   └── mock_auth_server.py      # Mock local de la API de login de Tajamar
+├── tests/                       # pytest
+├── requirements.txt
+├── requirements-dev.txt
+├── .env / .env.example
+└── README.md
+```
+
+## Frontend Angular
+
+El frontend está en `frontend/` y usa Angular standalone, señales, formularios
+reactivos por plantilla y Leaflet/OpenStreetMap. No requiere claves comerciales:
+Nominatim se usa para búsqueda/reversa de direcciones y OSM para los mapas.
+
+```powershell
+cd frontend
+npm install
+npm start
+```
+
+Angular se sirve en `http://localhost:4200`. La configuración `proxy.conf.json`
+redirige `/api` a `http://127.0.0.1:8000`, por lo que no es necesario cambiar
+`environment.apiUrl` durante el desarrollo.
+
+Build de producción:
+
+```powershell
+cd frontend
+npm run build
+# Resultado: frontend/dist/frontend/browser
+```
+
+## Despliegue combinado local (FastAPI + Angular)
+
+FastAPI sirve automáticamente el build de Angular cuando existe
+`frontend/dist/frontend/browser/index.html`. No hace falta CORS adicional para
+el servicio combinado.
+
+```powershell
+# Terminal 1: API y SPA
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# Terminal 2, opcional para demo local
+.\.venv\Scripts\python.exe scripts\mock_auth_server.py
+```
+
+Abre `http://127.0.0.1:8000/`. `/api/v1/...`, `/docs` y `/openapi.json` siguen
+siendo rutas del backend. El fallback Angular conserva rutas como
+`/eventos/42` y `/trayectos/7`.
+
+## Docker
+
+El `Dockerfile` compila el frontend y crea una imagen con FastAPI. Docker no está
+incluido en este entorno; cuando esté disponible:
+
+```powershell
+docker compose up --build
+```
+
+Servicio local: `http://localhost:8000/`.
+
+Para SQL Server en contenedor/host externo, establece `DB_URL`, desactiva
+`AUTO_CREATE_TABLES=true` si el DDL ya fue aplicado y cambia `JWT_SECRET`:
+
+```powershell
+$env:DB_URL='mssql+pyodbc:///?odbc_connect=...'
+$env:JWT_SECRET='secreto-largo-aleatorio'
+$env:CORS_ORIGINS='http://localhost:8000'
+docker compose up --build
+```
+
+Para despliegue público se necesita un proveedor concreto (Azure Container Apps,
+Render, Railway, VPS, etc.), una URL HTTPS y el servicio externo de autenticación
+configurado mediante `EXTERNAL_AUTH_URL`. El archivo no contiene credenciales de
+proveedor ni secretos reales.
+
+## Puesta en marcha rápida (SQLite, sin SQL Server)
+
+Requiere Python 3.11+ (probado con 3.14) y ODBC Driver 17/18 para el modo SQL
+Server.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-dev.txt
+
+# Arranca la API
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+- Documentación interactiva: <http://127.0.0.1:8000/docs>
+- OpenAPI: <http://127.0.0.1:8000/openapi.json>
+- Healthcheck: `GET /api/v1/health`
+
+Por defecto `.env` usa `DB_URL=sqlite:///./tajamar_campusflow.db`; las tablas y
+los catálogos se crean al arrancar (`AUTO_CREATE_TABLES=true`,
+`SEED_CATALOGOS=true`).
+
+### Probar el login sin la API real
+
+La API externa del profesor exige credenciales reales. Para una demo local:
+
+```powershell
+# Terminal 1: datos demo
+.\.venv\Scripts\python.exe scripts\seed_demo.py
+
+# Terminal 2: mock de la API externa (puerto 9000)
+.\.venv\Scripts\python.exe scripts\mock_auth_server.py
+
+# Terminal 3: API apuntando al mock
+$env:EXTERNAL_AUTH_URL = "http://127.0.0.1:9000/api/Auth/Login"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Credenciales demo (password `12345`):
+
+| Email | Cursos |
+| :--- | :--- |
+| `alumno.demo@tajamar365.com` | 1º DAM |
+| `conductor.demo@tajamar365.com` | 2º DAM |
+| `pasajero.demo@tajamar365.com` | 2º DAM |
+| `otro.demo@tajamar365.com` | 1º ASIR |
+| `multi.demo@tajamar365.com` | 1º DAM + 2º DAM (prueba selección de curso) |
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
+  -H "Content-Type: application/json" `
+  -d '{\"userName\":\"alumno.demo@tajamar365.com\",\"password\":\"12345\"}'
+```
+
+## Configuración SQL Server
+
+1. Crea la base de datos `TajamarCampusFlow`.
+2. Ejecuta `sql/01_schema_sqlserver.sql` y `sql/02_seed_catalogos.sql` (usa
+   `-f 65001` para que `sqlcmd` lea el UTF-8 y conserve acentos y `º`):
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -d TajamarCampusFlow -i sql\01_schema_sqlserver.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -f 65001 -d TajamarCampusFlow -i sql\02_seed_catalogos.sql
+```
+
+3. Ajusta `.env`:
+
+```dotenv
+DB_URL=mssql+pyodbc://usuario:password@localhost/TajamarCampusFlow?driver=ODBC+Driver+18+for+SQL+Server&TrustServerCertificate=yes&Encrypt=no
+AUTO_CREATE_TABLES=false
+SEED_CATALOGOS=true
+```
+
+Comprueba que el driver está instalado:
+
+```powershell
+Get-OdbcDriver -Platform '64-bit' | Where-Object Name -like '*SQL Server*'
+```
+
+Si utilizas una instancia con nombre (p. ej. `SQLEXPRESS`) y autenticación de
+Windows, la forma más fiable es la cadena ODBC codificada:
+
+```dotenv
+DB_URL=mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for+SQL+Server%7D%3BSERVER%3Dlocalhost%5CSQLEXPRESS%3BDATABASE%3DTajamarCampusFlow%3BTrusted_Connection%3Dyes%3BTrustServerCertificate%3Dyes%3BEncrypt%3Dno
+```
+
+> En producción, `AUTO_CREATE_TABLES=false` y el DDL lo controla el equipo de
+> base de datos. `app/db/models.py` centraliza **todos** los nombres físicos de
+> tablas/columnas (`Tablas`, `ColAlumnos`, `ColEventos`, ...) para adaptarlos al
+> DDL definitivo validado por Paco en un único sitio.
+
+## Variables de entorno
+
+| Variable | Por defecto | Descripción |
+| :--- | :--- | :--- |
+| `DB_URL` | `sqlite:///./tajamar_campusflow.db` | URL SQLAlchemy. SQL Server: `mssql+pyodbc://...` |
+| `AUTO_CREATE_TABLES` | `true` | Crea tablas al arrancar (desactivar en producción) |
+| `SEED_CATALOGOS` | `true` | Inserta etiquetas y ubicaciones frecuentes |
+| `EXTERNAL_AUTH_URL` | API Tajamar | Endpoint de login externo |
+| `EXTERNAL_AUTH_TIMEOUT` | `10` | Timeout de `httpx` en segundos |
+| `JWT_SECRET` | secreto de desarrollo | **Cambiar en producción** |
+| `JWT_EXPIRE_MINUTES` | `480` | Duración del JWT propio |
+| `CORS_ORIGINS` | `http://localhost:4200,...` | Orígenes Angular permitidos |
+
+## API `/api/v1`
+
+### Autenticación
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `POST` | `/auth/login` | Login delegado + emisión de JWT con curso activo |
+| `POST` | `/auth/seleccionar-curso` | Cambia el curso activo (valida pertenencia al alumno) |
+| `GET` | `/auth/me` | Perfil, curso, trayecto activo y grupos de hackathon |
+
+Flujo del login:
+
+1. Angular envía `{ "userName": "...", "password": "..." }`.
+2. FastAPI reenvía las credenciales a la API externa de Tajamar.
+3. Si el login es correcto, se busca `ALUMNOS.EmailInstitucional` + `Activo = 1`
+   y sus filas activas en `CURSOSUSUARIOSTAJAMAR` (con `CURSOS` y `ROLES`).
+4. Se emite el JWT de CampusFlow con `sub`, `id_alumno`,
+   `id_cursos_tajamar`, `id_curso`, `codigo_curso`, `rol`, `id_rol_externo`,
+   `exp` e `iat`.
+5. Si hay varios cursos, `requiere_seleccion_curso = true` y el primer curso
+   queda activo por defecto.
+
+Ningún endpoint de creación/participación acepta `IDCURSOSTAJAMAR` en el body:
+siempre se toma del JWT validado.
+
+### Calendario
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/eventos` | Lista activa; filtros `q`, `tipo_evento`, `id_etiqueta`, `fecha_desde`, `fecha_hasta`, `mes=YYYY-MM` |
+| `GET` | `/eventos/etiquetas` | Catálogo de etiquetas |
+| `POST` | `/eventos` | Crea `CONFERENCIA` o `HACKATHON` (201) |
+| `GET` | `/eventos/{id_evento}` | Detalle con reglas de privacidad |
+| `POST` | `/eventos/{id_evento}/inscribirse` | Inscripción directa a conferencia (201) |
+| `DELETE` | `/eventos/{id_evento}/inscribirse` | Cancela asistencia (204) |
+| `POST` | `/eventos/{id_evento}/grupos` | Crea grupo de hackathon, máximo 4 (201) |
+| `POST` | `/eventos/grupos/{id_grupo}/unirse` | Unión a grupo abierto (201) |
+| `POST` | `/eventos/grupos/{id_grupo}/salir` | Abandona el grupo |
+
+Privacidad de hackathons:
+
+- `miembros_activos < 4` → integrantes visibles para todos.
+- `miembros_activos == 4` y solicitante **no** es miembro → `miembros = []`,
+  `grupo_completo = true`.
+- Grupo lleno y solicitante **sí** es miembro → se muestran los 4 integrantes.
+
+### Trayectos compartidos
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/trayectos` | Tablón público con plazas libres (sin pasajeros) |
+| `GET` | `/trayectos/mis-trayectos` | Conductor o pasajero `UNIDO`, con pasajeros |
+| `GET` | `/trayectos/{id_trayecto}` | Detalle público o de miembro según pertenencia |
+| `POST` | `/trayectos` | Publica trayecto `RECURRENTE` o `EVENTO` (201) |
+| `POST` | `/trayectos/{id_trayecto}/unirse` | Unión directa como pasajero (201) |
+| `POST` | `/trayectos/{id_trayecto}/salir` | Abandona y libera plaza |
+| `PATCH` | `/trayectos/{id_trayecto}/cancelar` | Solo conductor; cascada a pasajeros |
+
+Filtros del tablón: `origen`, `destino`, `q`, `fecha`, `fecha_desde`,
+`fecha_hasta`, `tipo_trayecto`, `id_evento`, `divide_gastos`. Se aceptan también
+las variantes camelCase de los filtros (`tipoTrayecto`, `idEvento`, ...).
+
+Reglas:
+
+- Listado público: `EstadoAdministrativo = 'ACTIVO'` y
+  `PlazasTotales - COUNT(UNIDO) > 0`.
+- Un pasajero solo puede estar `UNIDO` a un trayecto activo a la vez
+  (`409`), garantizado por `UX_Pasajero_Un_Trayecto_Activo`.
+- No se puede unir el propio conductor (`400`).
+- Sin plazas (`409`).
+- Cancelación del conductor: trayecto `CANCELADO` y todos los pasajeros `UNIDO`
+  pasan a `CANCELADO_CONDUCTOR`, quedando libres para otros trayectos.
+- `EVENTO` exige `id_evento`; `RECURRENTE` exige `dias_recurrencia` (1=Lunes …
+  7=Domingo); `IDA_Y_VUELTA` exige `fecha_hora_regreso`.
+
+### Ubicaciones
+
+| Método | Ruta | Descripción |
+| :--- | :--- | :--- |
+| `GET` | `/ubicaciones/frecuentes` | Sede Tajamar (Calle Pío Felipe, 12) y puntos habituales |
+
+Las ubicaciones enviadas en los trayectos se reutilizan por `place_id_externo`
+o por coordenadas (tolerancia de 1e-6), evitando duplicados en `UBICACIONES`.
+
+## Concurrencia
+
+- **SQL Server**: las comprobaciones de plazas y de miembros se ejecutan en una
+  transacción que bloquea la fila del trayecto/evento con
+  `WITH (UPDLOCK, HOLDLOCK)`. Los índices únicos filtrados cubren las carreras
+  que implican al mismo alumno en dos transacciones distintas.
+- **SQLite (desarrollo)**: las operaciones de cupo abren `BEGIN IMMEDIATE`, con
+  `busy_timeout=30000`, serializando las escrituras.
+- Cualquier `IntegrityError` de índices únicos se traduce a `409 Conflict`.
+
+## Pruebas
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Por defecto la suite usa un SQLite temporal. Para ejecutarla contra un **SQL
+Server real**, define `TEST_DB_URL` apuntando a una base **desechable** (cada
+test hace `drop_all`/`create_all` sobre ella):
+
+```powershell
+$env:TEST_DB_URL = "mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for+SQL+Server%7D%3BSERVER%3Dlocalhost%5CSQLEXPRESS%3BDATABASE%3DTajamarCampusFlowTest%3BTrusted_Connection%3Dyes%3BTrustServerCertificate%3Dyes%3BEncrypt%3Dno"
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Validado con SQL Server 2025 Express + ODBC Driver 18: 25/25 tests en verde,
+DDL/seed ejecutados con `sqlcmd`, y smoke completo con `seed_demo.py` y
+`AUTO_CREATE_TABLES=false`.
+
+Cubren:
+
+- login correcto, multi-curso, selección de curso, usuario sin alta/sin curso;
+- credenciales inválidas (`401`), API externa caída/timeout (`502`);
+- JWT ausente, inválido, caducado o de otro tipo;
+- filtros de calendario y validaciones;
+- inscripción a conferencias e idempotencia/conflicto;
+- privacidad y cupo de grupos de hackathon;
+- privacidad de pasajeros, plazas, `mis-trayectos` y cancelación en cascada;
+- carreras concurrentes por la última plaza y por los huecos de un grupo;
+- compilación del hint `WITH (UPDLOCK, HOLDLOCK)` para SQL Server.
+
+## Notas de despliegue
+
+- Cambia `JWT_SECRET` por un valor aleatorio largo y mantén `JWT_ALGORITHM=HS256`.
+- Restringe `CORS_ORIGINS` al dominio real de Angular.
+- Configura HTTPS en el servidor ASGI y no expongas la base de datos.
+- El token externo de Tajamar se devuelve en el login (`external_token`) para que
+  Angular pueda consumir la API del profesor; no se persiste en la base de datos.
+- Los timestamps se guardan en UTC naive (`datetime.utcnow` equivalente a
+  `SYSDATETIME` sin zona). Ajusta la zona horaria en el frontend si es necesario.
