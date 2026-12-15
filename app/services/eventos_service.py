@@ -249,8 +249,16 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
         fecha_creacion=ahora_bd(),
     )
     db.add(evento)
+    db.flush()
+    id_generado = evento.id_evento
     db.commit()
-    return _evento_out(_cargar_evento(db, evento.id_evento), sesion.id_cursos_tajamar)
+    # Refrescar desde una sesión nueva evita que FastAPI siga viendo el estado
+    # del objeto de la transacción anterior. SQL Server confirma el INSERT aquí.
+    db.expire_all()
+    confirmado = db.scalar(select(Evento).where(Evento.id_evento == id_generado))
+    if confirmado is None:
+        raise RuntimeError("El evento no persistió después de confirmar la transacción.")
+    return _evento_out(_cargar_evento(db, id_generado), sesion.id_cursos_tajamar)
 
 
 def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:
