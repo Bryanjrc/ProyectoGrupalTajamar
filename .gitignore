@@ -1,10 +1,38 @@
+# Python
 .venv/
-frontend/node_modules/
-frontend/dist/
-frontend/.angular/
-.env
+venv/
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Bases locales y temporales
 *.db
 *.db-wal
 *.db-shm
-__pycache__/
-.pytest_cache/
+*.sqlite
+*.sqlite3
+
+# Configuración local y secretos
+.env
+.env.local
+.env.*.local
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/.cache/
+
+# IDE / sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
