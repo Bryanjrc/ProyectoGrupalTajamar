@@ -78,6 +78,7 @@ export interface UsuarioBasico {
 
 export interface Etiqueta {
   id_etiqueta: number;
+  id_curso: number | null;
   nombre_etiqueta: string;
   color?: string | null;
 }

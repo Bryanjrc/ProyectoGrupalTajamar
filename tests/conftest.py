@@ -37,7 +37,7 @@ from app.db.models import (  # noqa: E402
     CursoUsuarioTajamar,
     Rol,
 )
-from app.db.seed import seed_catalogos  # noqa: E402
+from app.db.seed import seed_catalogos, sincronizar_etiquetas_cursos  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import auth_service  # noqa: E402
@@ -138,6 +138,7 @@ def registrar_usuario(
                 db.add(asignacion)
                 db.flush()
             asignaciones.append((asignacion, curso))
+        sincronizar_etiquetas_cursos(db)
         db.commit()
 
         datos = {

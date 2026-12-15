@@ -39,6 +39,7 @@ class EtiquetaOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id_etiqueta: int
+    id_curso: Optional[int] = None
     nombre_etiqueta: str
     color: Optional[str] = None
 

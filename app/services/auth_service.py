@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import BadGatewayError, ForbiddenError, UnauthorizedError
 from app.core.security import crear_access_token
+from app.db.seed import sincronizar_etiquetas_cursos
 from app.db.models import (
     Alumno,
     Curso,
@@ -265,6 +266,7 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
                     )
                 )
 
+        sincronizar_etiquetas_cursos(db)
         db.commit()
         return True
 
@@ -378,6 +380,7 @@ async def sincronizar_todos_usuarios_externos(
                 )
                 contadores["asignaciones"] += 1
 
+    sincronizar_etiquetas_cursos(db)
     db.commit()
     return contadores
 

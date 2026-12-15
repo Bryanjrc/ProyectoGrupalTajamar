@@ -75,6 +75,7 @@ class ColCursosUsuariosTajamar:
 
 class ColEtiquetas:
     ID = "IdEtiqueta"
+    ID_CURSO = "IdCurso"
     NOMBRE = "NombreEtiqueta"
     COLOR = "Color"
 
@@ -286,9 +287,16 @@ class CursoUsuarioTajamar(Base):
 
 class EtiquetaGrupo(Base):
     __tablename__ = Tablas.ETIQUETAS_GRUPO
+    __table_args__ = (
+        Index("UX_Etiquetas_Curso", ColEtiquetas.ID_CURSO, unique=True,
+              mssql_where=text("IdCurso IS NOT NULL")),
+    )
 
     id_etiqueta: Mapped[int] = mapped_column(ColEtiquetas.ID, Integer, primary_key=True, autoincrement=True)
-    nombre_etiqueta: Mapped[str] = mapped_column(ColEtiquetas.NOMBRE, String(60), nullable=False)
+    id_curso: Mapped[Optional[int]] = mapped_column(
+        ColEtiquetas.ID_CURSO, ForeignKey(f"{Tablas.CURSOS}.{ColCursos.ID}"), nullable=True
+    )
+    nombre_etiqueta: Mapped[str] = mapped_column(ColEtiquetas.NOMBRE, String(150), nullable=False)
     color: Mapped[Optional[str]] = mapped_column(ColEtiquetas.COLOR, String(20), nullable=True)
 
 

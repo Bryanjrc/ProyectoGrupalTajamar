@@ -21,6 +21,27 @@ def _crear_evento(client, headers, **overrides):
     return client.post("/api/v1/eventos", json=_payload_evento(**overrides), headers=headers)
 
 
+def test_etiquetas_por_matricula_y_cambio_de_curso(client, usuario, db_session):
+    from app.db.models import CursoUsuarioTajamar
+
+    alumno = usuario("multi@tajamar365.com", cursos=["IA", "CLOUD"])
+    otro = usuario("otro@tajamar365.com", cursos=["ASIR"])
+    primera, segunda = alumno["asignaciones"]
+    url = "/api/v1/eventos/etiquetas"
+    etiquetas = client.get(url, headers=segunda["headers"]).json()
+    assert [e["id_curso"] for e in etiquetas] == [
+        segunda["id_curso"], primera["id_curso"], None, None
+    ]
+    assert {e["nombre_etiqueta"] for e in etiquetas[2:]} == {"General", "Extraescolares"}
+    etiqueta = etiquetas[0]["id_etiqueta"]
+    assert _crear_evento(client, primera["headers"], id_etiqueta=etiqueta).status_code == 201
+    assert _crear_evento(client, otro["headers"], id_etiqueta=etiqueta).status_code == 400
+    db_session.get(CursoUsuarioTajamar, segunda["id_cursos_tajamar"]).activo = False
+    db_session.commit()
+    assert _crear_evento(client, primera["headers"], id_etiqueta=etiqueta).status_code == 400
+    assert etiqueta not in [e["id_etiqueta"] for e in client.get(url, headers=primera["headers"]).json()]
+
+
 def test_calendario_filtros_y_validaciones(client, usuario):
     organizador = usuario("organizador@tajamar365.com")
     asistente = usuario("asistente@tajamar365.com")
@@ -30,9 +51,9 @@ def test_calendario_filtros_y_validaciones(client, usuario):
     etiquetas = client.get("/api/v1/eventos/etiquetas", headers=asistente["headers"])
     assert etiquetas.status_code == 200
     nombres = [e["nombre_etiqueta"] for e in etiquetas.json()]
-    assert "1º DAM" in nombres and "General" in nombres
+    assert "Curso 2DAM" in nombres and "General" in nombres
 
-    conferencia = _crear_evento(client, organizador["headers"])
+    conferencia = _crear_evento(client, organizador["headers"], id_etiqueta=etiquetas.json()[0]["id_etiqueta"])
     assert conferencia.status_code == 201, conferencia.text
     hackathon = _crear_evento(
         client,
@@ -48,7 +69,7 @@ def test_calendario_filtros_y_validaciones(client, usuario):
 
     datos = conferencia.json()
     assert datos["tipo_evento"] == "CONFERENCIA"
-    assert datos["nombre_etiqueta"] == "1º DAM"
+    assert datos["nombre_etiqueta"] == "Curso 2DAM"
     assert datos["estado"] == "ACTIVO"
     assert datos["total_asistentes"] == 0
     assert datos["usuario_inscrito"] is False

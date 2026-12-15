@@ -6,14 +6,18 @@
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'1º DAM')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta, Color) VALUES (N'1º DAM', N'#2563eb');
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'2º DAM')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta, Color) VALUES (N'2º DAM', N'#7c3aed');
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'1º ASIR')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta, Color) VALUES (N'1º ASIR', N'#059669');
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'2º ASIR')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta, Color) VALUES (N'2º ASIR', N'#0d9488');
+-- Reutilizar etiquetas antiguas solo si el nombre identifica un curso sin ambigüedad.
+UPDATE e SET IdCurso = c.IdCurso
+FROM dbo.ETIQUETAS_GRUPO e
+JOIN dbo.CURSOS c ON c.NombreCurso = e.NombreEtiqueta
+WHERE e.IdCurso IS NULL AND e.NombreEtiqueta NOT IN (N'General',N'Extraescolares')
+  AND NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO t WHERE t.IdCurso = c.IdCurso)
+  AND NOT EXISTS (SELECT 1 FROM dbo.CURSOS d WHERE d.NombreCurso=c.NombreCurso AND d.IdCurso<>c.IdCurso)
+  AND e.IdEtiqueta = (SELECT MIN(t.IdEtiqueta) FROM dbo.ETIQUETAS_GRUPO t WHERE t.NombreEtiqueta=e.NombreEtiqueta);
+
+INSERT INTO dbo.ETIQUETAS_GRUPO (IdCurso, NombreEtiqueta)
+SELECT c.IdCurso, c.NombreCurso FROM dbo.CURSOS c
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO e WHERE e.IdCurso=c.IdCurso);
 IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'General')
     INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta, Color) VALUES (N'General', N'#ea580c');
 IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'Extraescolares')

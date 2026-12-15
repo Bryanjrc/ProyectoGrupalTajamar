@@ -266,7 +266,7 @@ siempre se toma del JWT validado.
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
 | `GET` | `/eventos` | Lista activa; filtros `q`, `tipo_evento`, `id_etiqueta`, `fecha_desde`, `fecha_hasta`, `mes=YYYY-MM` |
-| `GET` | `/eventos/etiquetas` | Catálogo de etiquetas |
+| `GET` | `/eventos/etiquetas` | Cursos con matrícula activa del alumno (primero el curso de la sesión), General y Extraescolares |
 | `POST` | `/eventos` | Crea `CONFERENCIA` o `HACKATHON` (201) |
 | `GET` | `/eventos/{id_evento}` | Detalle con reglas de privacidad |
 | `POST` | `/eventos/{id_evento}/inscribirse` | Inscripción directa a conferencia (201) |

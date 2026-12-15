@@ -52,9 +52,18 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_CursosUsuariosTajamar_
 IF OBJECT_ID(N'dbo.ETIQUETAS_GRUPO', N'U') IS NULL
 CREATE TABLE dbo.ETIQUETAS_GRUPO (
     IdEtiqueta      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ETIQUETAS_GRUPO PRIMARY KEY,
-    NombreEtiqueta  NVARCHAR(60) NOT NULL,
+    NombreEtiqueta  NVARCHAR(150) NOT NULL,
     Color           NVARCHAR(20) NULL
 );
+
+-- Actualización compatible con catálogos existentes y sus referencias en EVENTOS.
+IF COL_LENGTH('dbo.ETIQUETAS_GRUPO', 'NombreEtiqueta') < 300
+    ALTER TABLE dbo.ETIQUETAS_GRUPO ALTER COLUMN NombreEtiqueta NVARCHAR(150) NOT NULL;
+IF COL_LENGTH('dbo.ETIQUETAS_GRUPO', 'IdCurso') IS NULL
+    ALTER TABLE dbo.ETIQUETAS_GRUPO ADD IdCurso INT NULL
+        CONSTRAINT FK_Etiquetas_Curso REFERENCES dbo.CURSOS(IdCurso);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Etiquetas_Curso')
+    EXEC(N'CREATE UNIQUE INDEX UX_Etiquetas_Curso ON dbo.ETIQUETAS_GRUPO(IdCurso) WHERE IdCurso IS NOT NULL');
 
 /* -------------------------------- Eventos -------------------------------- */
 IF OBJECT_ID(N'dbo.EVENTOS', N'U') IS NULL

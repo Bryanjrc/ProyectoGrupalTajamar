@@ -40,7 +40,7 @@ from app.db.models import (  # noqa: E402
     Ubicacion,
     ahora_bd,
 )
-from app.db.seed import crear_tablas, seed_catalogos  # noqa: E402
+from app.db.seed import crear_tablas, seed_catalogos, sincronizar_etiquetas_cursos  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 
 ROLES = ["ALUMNO", "PROFESOR", "ADMINISTRACION"]
@@ -142,11 +142,13 @@ def main() -> None:
         pasajero = asignaciones["pasajero.demo@tajamar365.com"]
         otro = asignaciones["otro.demo@tajamar365.com"]
 
+        sincronizar_etiquetas_cursos(db)
+        db.flush()
         etiqueta_general = db.scalar(
             select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "General")
         )
         etiqueta_2dam = db.scalar(
-            select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "2º DAM")
+            select(EtiquetaGrupo).where(EtiquetaGrupo.id_curso == cursos["2DAM"].id_curso)
         )
 
         # Conferencia de ejemplo

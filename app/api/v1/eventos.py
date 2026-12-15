@@ -48,13 +48,13 @@ def listar_eventos(
 @router.get(
     "/etiquetas",
     response_model=List[EtiquetaOut],
-    summary="Catálogo de etiquetas de grupo",
+    summary="Etiquetas de las matrículas activas del alumno y etiquetas comunes",
 )
 def listar_etiquetas(
     db: Session = Depends(get_db),
     sesion: TokenPayload = Depends(get_current_session),
 ) -> List[EtiquetaOut]:
-    return eventos_service.listar_etiquetas(db)
+    return eventos_service.listar_etiquetas(db, sesion)
 
 
 @router.post(
