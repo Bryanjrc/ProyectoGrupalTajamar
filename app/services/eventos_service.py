@@ -14,7 +14,6 @@ from app.db.models import (
     Curso,
     CursoUsuarioTajamar,
     EstadoEvento,
-    EstadoGrupo,
     EstadoMiembro,
     EtiquetaGrupo,
     Evento,
@@ -89,7 +88,6 @@ def _evento_out(evento: Evento, id_curso_tajamar: int) -> EventoOut:
     grupos = [
         _grupo_out(grupo, id_curso_tajamar)
         for grupo in evento.grupos
-        if grupo.estado == EstadoGrupo.ACTIVO
     ]
     return EventoOut(
         id_evento=evento.id_evento,
@@ -161,7 +159,6 @@ def _pertenece_a_grupo_activo(
             MiembroGrupoHackathon.id_curso_tajamar == id_curso_tajamar,
             MiembroGrupoHackathon.estado_miembro == EstadoMiembro.ACTIVO,
             GrupoHackathon.id_evento == id_evento,
-            GrupoHackathon.estado == EstadoGrupo.ACTIVO,
         )
     )
     if excluir_grupo is not None:
@@ -183,7 +180,7 @@ def listar_eventos(
     stmt = (
         select(Evento)
         .options(*_opciones_evento())
-        .where(Evento.estado == EstadoEvento.ACTIVO)
+        .where(Evento.estado.in_(EstadoEvento.ABIERTOS))
     )
 
     if q:
@@ -224,7 +221,7 @@ def listar_eventos(
 def _etiquetas_permitidas(sesion: TokenPayload):
     cursos = select(CursoUsuarioTajamar.id_curso).where(
         CursoUsuarioTajamar.id_alumno == sesion.id_alumno,
-        CursoUsuarioTajamar.activo == True,  # noqa: E712
+        CursoUsuarioTajamar.activo,
         CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
     )
     comunes = [e["nombre_etiqueta"] for e in ETIQUETAS_INICIALES]
@@ -265,9 +262,8 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
         fecha_inicio=inicio,
         fecha_fin=fin,
         ubicacion=datos.ubicacion,
-        estado=EstadoEvento.ACTIVO,
+        estado=EstadoEvento.PROGRAMADO,
         creado_por_id_curso_tajamar=sesion.id_cursos_tajamar,
-        fecha_creacion=ahora_bd(),
     )
     db.add(evento)
     db.commit()
@@ -282,7 +278,7 @@ def inscribirse_conferencia(db: Session, sesion: TokenPayload, id_evento: int) -
     evento = _bloquear_evento(db, id_evento)
     if evento.tipo_evento != TipoEvento.CONFERENCIA:
         raise BadRequestError("Solo es posible inscribirse directamente a una CONFERENCIA.")
-    if evento.estado != EstadoEvento.ACTIVO:
+    if evento.estado not in EstadoEvento.ABIERTOS:
         raise BadRequestError("El evento no está activo.")
 
     ya_inscrito = db.scalar(
@@ -334,7 +330,7 @@ def crear_grupo(
     evento = _bloquear_evento(db, id_evento)
     if evento.tipo_evento != TipoEvento.HACKATHON:
         raise BadRequestError("Solo se pueden crear grupos en un HACKATHON.")
-    if evento.estado != EstadoEvento.ACTIVO:
+    if evento.estado not in EstadoEvento.ABIERTOS:
         raise BadRequestError("El hackathon no está activo.")
 
     if _pertenece_a_grupo_activo(db, sesion.id_cursos_tajamar, id_evento) is not None:
@@ -349,8 +345,6 @@ def crear_grupo(
         nombre_grupo=nombre,
         creador_id_curso_tajamar=sesion.id_cursos_tajamar,
         max_miembros=4,
-        estado=EstadoGrupo.ACTIVO,
-        fecha_creacion=ahora_bd(),
     )
     db.add(grupo)
     db.flush()
@@ -381,11 +375,9 @@ def unirse_grupo(db: Session, sesion: TokenPayload, id_grupo: int) -> GrupoHacka
     _bloquear_evento(db, id_evento)
     grupo = _cargar_grupo(db, id_grupo)
 
-    if grupo.estado != EstadoGrupo.ACTIVO:
-        raise ConflictError("El grupo ya no está activo.")
     if grupo.evento.tipo_evento != TipoEvento.HACKATHON:
         raise BadRequestError("El grupo no pertenece a un HACKATHON.")
-    if grupo.evento.estado != EstadoEvento.ACTIVO:
+    if grupo.evento.estado not in EstadoEvento.ABIERTOS:
         raise ConflictError("El hackathon ya no está activo.")
 
     if any(

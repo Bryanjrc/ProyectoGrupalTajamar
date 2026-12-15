@@ -70,7 +70,7 @@ def test_calendario_filtros_y_validaciones(client, usuario):
     datos = conferencia.json()
     assert datos["tipo_evento"] == "CONFERENCIA"
     assert datos["nombre_etiqueta"] == "Curso 2DAM"
-    assert datos["estado"] == "ACTIVO"
+    assert datos["estado"] == "PROGRAMADO"
     assert datos["total_asistentes"] == 0
     assert datos["usuario_inscrito"] is False
     assert datos["asistentes"] == []

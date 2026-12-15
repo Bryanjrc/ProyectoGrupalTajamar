@@ -364,7 +364,7 @@ def test_unirse_salir_plazas_y_cancelacion_cascada(client, usuario, db_session):
     assert cuerpo_cancelado["es_conductor"] is True
     assert cuerpo_cancelado["pasajeros_unidos"] == []
 
-    # Cascada: la participación de P2 pasa a CANCELADO_CONDUCTOR
+    # La cancelación libera al pasajero y queda registrada en el trayecto.
     participaciones_p2 = db_session.scalars(
         select(PasajeroTrayecto).where(
             PasajeroTrayecto.id_curso_tajamar_pasajero == p2["id_cursos_tajamar"],
@@ -372,7 +372,7 @@ def test_unirse_salir_plazas_y_cancelacion_cascada(client, usuario, db_session):
         )
     ).all()
     assert len(participaciones_p2) == 1
-    assert participaciones_p2[0].estado_participacion == EstadoParticipacion.CANCELADO_CONDUCTOR
+    assert participaciones_p2[0].estado_participacion == EstadoParticipacion.SALIO
     assert participaciones_p2[0].fecha_salida is not None
 
     # El trayecto cancelado no aparece en el tablón y P2 ya no es miembro

@@ -78,7 +78,7 @@ def get_current_session(
 
     El JWT puede haber sido emitido antes de que el centro desactive la
     matrícula del alumno. En ese caso devolvemos 403, nunca permitimos crear
-    datos con un IDCURSOSTAJAMAR que ya no exista.
+    datos con un IDCURSOSUSUARIOS que ya no exista.
     """
     if credentials is None or not credentials.credentials:
         raise UnauthorizedError("Token de acceso requerido.")
@@ -91,7 +91,7 @@ def get_current_session(
         .where(
             CursoUsuarioTajamar.id_cursos_tajamar == sesion.id_cursos_tajamar,
             # MSSQL no admite "IS 1": con == True SQLAlchemy compila "= 1".
-            CursoUsuarioTajamar.activo == True,  # noqa: E712
+            CursoUsuarioTajamar.activo,
             CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
             Alumno.activo == True,  # noqa: E712
         )

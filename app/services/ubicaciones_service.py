@@ -5,7 +5,8 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Ubicacion, ahora_bd
+from app.db.models import Ubicacion
+from app.db.seed import UBICACIONES_FRECUENTES
 from app.schemas.common import UbicacionCreate
 
 TOLERANCIA = Decimal("0.000001")
@@ -45,8 +46,6 @@ def obtener_o_crear_ubicacion(db: Session, datos: UbicacionCreate) -> Ubicacion:
         latitud=latitud,
         longitud=longitud,
         place_id_externo=datos.place_id_externo,
-        es_frecuente=False,
-        fecha_creacion=ahora_bd(),
     )
     db.add(ubicacion)
     db.flush()
@@ -57,7 +56,7 @@ def listar_frecuentes(db: Session) -> list[Ubicacion]:
     return list(
         db.scalars(
             select(Ubicacion)
-            .where(Ubicacion.es_frecuente == True)  # noqa: E712
+            .where(Ubicacion.place_id_externo.in_([u["place_id_externo"] for u in UBICACIONES_FRECUENTES]))
             .order_by(Ubicacion.id_ubicacion.asc())
         ).all()
     )

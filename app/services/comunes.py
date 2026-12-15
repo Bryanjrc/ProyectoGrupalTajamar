@@ -25,7 +25,7 @@ def usuario_basico(curso_usuario: CursoUsuarioTajamar) -> UsuarioBasicoOut:
         nombre=curso_usuario.alumno.nombre,
         apellidos=curso_usuario.alumno.apellidos,
         codigo_curso=curso_usuario.curso.codigo_curso,
-        rol=curso_usuario.rol.nombre_rol,
+        rol=curso_usuario.alumno.rol.nombre_rol,
     )
 
 

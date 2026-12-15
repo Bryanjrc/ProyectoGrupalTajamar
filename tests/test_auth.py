@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import select
 
 from app.core.config import settings
-from app.db.models import Curso, EtiquetaGrupo
+from app.db.models import Curso, CursoCampus, EtiquetaGrupo
 from app.services.auth_service import sincronizar_todos_usuarios_externos
 from tests.conftest import crear_alumno_sin_curso
 
@@ -38,7 +38,7 @@ def test_catalogo_completo_y_roles(client, db_session, mock_external_auth):
     mock_external_auth(lambda req: httpx.Response(200, json=respuestas[req.url.path]))
     altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
     assert altas == {"usuarios": 1, "cursos": 3, "asignaciones": 2}
-    assert db_session.scalar(select(Curso).where(Curso.codigo_curso == "EXT-39")).activo
+    assert db_session.scalar(select(Curso).where(Curso.enlace.has(CursoCampus.codigo == "EXT-39"))).activo
     login = _login(client, usuario["email"]).json()
     curso, = login["cursos_disponibles"]
     assert (curso["nombre_curso"], curso["rol"]) == ("Sistemas", "PROFESOR")
@@ -51,6 +51,21 @@ def test_catalogo_completo_y_roles(client, db_session, mock_external_auth):
     assert not any(altas.values())
     assert client.get("/api/v1/auth/me", headers=headers).status_code == 403
     assert db_session.scalar(select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Big Data"))
+
+    # Una baja individual no borra el historial ni cambia la clave al reactivarse.
+    cursos[0]["activo"] = True
+    respuestas["/api/CursosUsuarios"].pop(0)
+    asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 403
+    respuestas["/api/CursosUsuarios"].append({"idUsuario": 12, "idCurso": 37})
+    cursos[0].update(fechaInicio="2026-09-10", fechaFin="2027-06-11")
+    usuario["role"] = "ALUMNO"
+    altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
+    assert not any(altas.values())
+    perfil = client.get("/api/v1/auth/me", headers=headers).json()
+    assert perfil["curso_actual"]["anio_academico"] == "2026-2027"
+    assert {m["rol"] for m in perfil["cursos_disponibles"]} == {"ALUMNO"}
+    assert not db_session.scalar(select(CursoCampus).where(CursoCampus.codigo == "EXT-37")).estimadas
 
 
 def test_primer_login_sin_alta_manual(client, monkeypatch, mock_external_auth):
@@ -196,7 +211,7 @@ def test_login_usuario_no_dado_de_alta(client, auth_ok):
     auth_ok()
     respuesta = _login(client, "desconocido@tajamar365.com")
     assert respuesta.status_code == 403
-    assert "ALUMNOS" in respuesta.json()["detail"]
+    assert "USUARIOSTAJAMAR" in respuesta.json()["detail"]
 
 
 def test_login_usuario_sin_cursos(client, auth_ok):

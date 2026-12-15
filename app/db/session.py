@@ -18,7 +18,7 @@ from app.core.config import settings
 
 def _crear_engine() -> Engine:
     url = settings.db_url
-    opciones: dict = {"echo": settings.db_echo, "future": True}
+    opciones: dict = {"echo": settings.db_echo, "future": True, "hide_parameters": True}
 
     if settings.environment == "test" and url.startswith("sqlite"):
         opciones["connect_args"] = {"check_same_thread": False, "timeout": 30}
@@ -37,7 +37,7 @@ def _crear_engine() -> Engine:
                 pass
             cursor.close()
 
-        return engine
+        return engine.execution_options(schema_translate_map={"campusflow": None})
 
     if not url.startswith("mssql+pyodbc://"):
         raise RuntimeError("Configura DB_URL para SQL Server con mssql+pyodbc. SQLite solo se admite en pruebas.")

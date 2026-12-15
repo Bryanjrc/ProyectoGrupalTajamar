@@ -46,7 +46,7 @@ class EventoCreate(BaseModel):
     id_etiqueta: int = Field(..., gt=0)
     fecha_inicio: datetime
     fecha_fin: datetime
-    ubicacion: Optional[str] = Field(None, max_length=200)
+    ubicacion: Optional[str] = Field(None, max_length=150)
 
 
 class GrupoCreate(BaseModel):

@@ -11,7 +11,7 @@ delegada en la API externa de Tajamar y base de datos relacional 3FN.
   (API → servicios → repositorio/modelos).
 - **Login delegado** en `https://apicharlasalumnostajamartesting2026.azurewebsites.net/api/Auth/Login`
   mediante `httpx.AsyncClient` (timeout 10 s) y emisión de un **JWT propio** con
-  el `IDCURSOSTAJAMAR` activo.
+  el `IDCURSOSUSUARIOS` activo.
 - **SQL Server** (`pyodbc`) en desarrollo y producción. SQLite solo se usa en pruebas.
 - **Privacidad estricta**:
   - pasajeros de un trayecto ocultos a usuarios externos;
@@ -156,8 +156,7 @@ credenciales. Sin sincronización se necesitan matrículas ya importadas.
 La importación conserva el catálogo completo de `/api/Cursos`, incluso cursos
 sin matrículas, y usa los roles de `/api/Admin/UsuariosActivos`. Para seleccionar
 curso o etiquetar eventos deben estar activos tanto el curso como la matrícula.
-En instalaciones anteriores, vuelve a ejecutar `sql/01_schema_sqlserver.sql`
-antes de sincronizar para añadir `CURSOS.Activo`.
+Si ya existe `dbo.ALUMNOS`, sigue el procedimiento de migración antes de sincronizar.
 
 ### Probar el login sin la API real
 
@@ -192,6 +191,41 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
 ```
 
 ## Configuración SQL Server
+
+### Migrar desde el esquema anterior de CampusFlow
+
+Detén la API, verifica que `DB_URL` apunta a la base indicada y crea una copia
+completa con `BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM`. Comprueba la copia con
+`RESTORE VERIFYONLY` y ensaya primero en una restauración independiente.
+
+```powershell
+python -m scripts.migrar_3fn --base TajamarCampusFlow
+python -m scripts.migrar_3fn --base TajamarCampusFlow --aplicar
+```
+
+El primer comando revierte los cambios. El segundo confirma la transacción
+tras comprobar las matrículas y los cupos. Ejecutan `00_migrar_3fn.sql` y el DDL
+en la misma conexión. No ejecutes el archivo `00` por separado. Tras confirmar,
+arranca la API con `SEED_CATALOGOS=true`. Para regresar al esquema previo tras
+confirmar, restaura la copia y la versión anterior del backend.
+
+Las 13 tablas de `dbo` usan la matrícula `CURSOSUSUARIOSTAJAMAR.IDCURSOSUSUARIOS`.
+Los campos JSON y JWT `id_cursos_tajamar` conservan su nombre y valor. Se eliminan
+solo matrículas inactivas duplicadas sin referencias. El rol pasa al usuario.
+`PASSWORD` contiene un hash aleatorio sin uso local; las credenciales se validan
+en Tajamar. Los estados de evento son `PROGRAMADO`, `EN_CURSO`, `FINALIZADO` y
+`CANCELADO`. Las vistas `VW_TRAYECTOS_ESTADO` y `VW_GRUPOS_HACKATHON` calculan
+la ocupación a partir de las participaciones actuales.
+
+Dos tablas auxiliares fuera de `dbo` mantienen características de CampusFlow:
+`campusflow.Bajas` conserva las matrículas desactivadas con historial, y
+`campusflow.VinculosCurso` vincula códigos externos y etiquetas sin cambiar la
+estructura del centro. Si solo se conoce el año académico, `FechasEstimadas=1`
+identifica los límites provisionales del año inicial y final. La sincronización
+con `/api/Cursos` los sustituye al recibir ambas fechas. Las fechas de alta y
+creación retiradas, los colores y las marcas anteriores solo quedan en la copia.
+
+### Instalación nueva
 
 1. Crea la base de datos `TajamarCampusFlow`.
 2. Ejecuta `sql/01_schema_sqlserver.sql` y `sql/02_seed_catalogos.sql` (usa
@@ -255,15 +289,16 @@ Flujo del login:
 
 1. Angular envía `{ "userName": "...", "password": "..." }`.
 2. FastAPI reenvía las credenciales a la API externa de Tajamar.
-3. Si el login es correcto, se busca `ALUMNOS.EmailInstitucional` + `Activo = 1`
-   y sus filas activas en `CURSOSUSUARIOSTAJAMAR` (con `CURSOS` y `ROLES`).
+3. Si el login es correcto, se busca `USUARIOSTAJAMAR.EMAIL` + `ESTADO = 1`
+   y sus matrículas en cursos activos de `CURSOSTAJAMAR`. El rol se obtiene
+   mediante `USUARIOSTAJAMAR.IDROLE` → `ROLESCHARLASTAJAMAR.IDROLE`.
 4. Se emite el JWT de CampusFlow con `sub`, `id_alumno`,
    `id_cursos_tajamar`, `id_curso`, `codigo_curso`, `rol`, `id_rol_externo`,
    `exp` e `iat`.
 5. Si hay varios cursos, `requiere_seleccion_curso = true` y el primer curso
    queda activo por defecto.
 
-Ningún endpoint de creación/participación acepta `IDCURSOSTAJAMAR` en el body:
+Ningún endpoint de creación/participación acepta `IDCURSOSUSUARIOS` en el body:
 siempre se toma del JWT validado.
 
 ### Calendario
@@ -312,7 +347,7 @@ Reglas:
 - No se puede unir el propio conductor (`400`).
 - Sin plazas (`409`).
 - Cancelación del conductor: trayecto `CANCELADO` y todos los pasajeros `UNIDO`
-  pasan a `CANCELADO_CONDUCTOR`, quedando libres para otros trayectos.
+  pasan a `SALIO`, quedando libres para otros trayectos.
 - `EVENTO` exige `id_evento`; `RECURRENTE` exige `dias_recurrencia` (1=Lunes …
   7=Domingo); `IDA_Y_VUELTA` exige `fecha_hora_regreso`.
 

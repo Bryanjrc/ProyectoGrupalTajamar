@@ -20,6 +20,7 @@ from app.db.models import (
     TrayectoDiaRecurrencia,
     Ubicacion,
     ahora_bd,
+    trayectos_estado,
 )
 from app.schemas.auth import TokenPayload
 from app.schemas.trayectos import (
@@ -58,7 +59,7 @@ def _plazas_disponibles(trayecto: Trayecto) -> int:
     return max(0, trayecto.plazas_totales - len(_pasajeros_unidos(trayecto)))
 
 
-def _trayecto_publico_out(trayecto: Trayecto) -> TrayectoPublicoOut:
+def _trayecto_publico_out(trayecto: Trayecto, plazas: int | None = None) -> TrayectoPublicoOut:
     return TrayectoPublicoOut(
         id_trayecto=trayecto.id_trayecto,
         conductor=usuario_basico(trayecto.conductor),
@@ -72,7 +73,7 @@ def _trayecto_publico_out(trayecto: Trayecto) -> TrayectoPublicoOut:
         fecha_hora_regreso=trayecto.fecha_hora_regreso,
         dias_recurrencia=[d.dia_semana for d in trayecto.dias_recurrencia],
         plazas_totales=trayecto.plazas_totales,
-        plazas_disponibles=_plazas_disponibles(trayecto),
+        plazas_disponibles=plazas if plazas is not None else _plazas_disponibles(trayecto),
         divide_gastos=trayecto.divide_gastos,
         descripcion_reglas=trayecto.descripcion_reglas,
         estado_administrativo=trayecto.estado_administrativo,
@@ -140,23 +141,27 @@ def listar_trayectos(
     id_evento: Optional[int] = None,
     divide_gastos: Optional[bool] = None,
 ) -> List[TrayectoPublicoOut]:
-    conteo_unidos = (
-        select(func.count(PasajeroTrayecto.id_pasajero))
-        .where(
-            PasajeroTrayecto.id_trayecto == Trayecto.id_trayecto,
-            PasajeroTrayecto.estado_participacion == EstadoParticipacion.UNIDO,
+    # La consulta pública solo necesita el recuento, nunca las identidades de pasajeros.
+    if db.get_bind().dialect.name == "mssql":
+        plazas = trayectos_estado.c.PlazasDisponibles
+        stmt = select(Trayecto, plazas).join(
+            trayectos_estado, trayectos_estado.c.IdTrayecto == Trayecto.id_trayecto
         )
-        .correlate(Trayecto)
-        .scalar_subquery()
-    )
-
-    stmt = (
-        select(Trayecto)
-        .options(*_opciones_trayecto())
-        .where(
-            Trayecto.estado_administrativo == EstadoTrayecto.ACTIVO,
-            (Trayecto.plazas_totales - conteo_unidos) > 0,
+    else:  # SQLite de pruebas, sin vistas T-SQL
+        plazas = Trayecto.plazas_totales - (
+            select(func.count(PasajeroTrayecto.id_pasajero))
+            .where(
+                PasajeroTrayecto.id_trayecto == Trayecto.id_trayecto,
+                PasajeroTrayecto.estado_participacion == EstadoParticipacion.UNIDO,
+            )
+            .correlate(Trayecto)
+            .scalar_subquery()
         )
+        stmt = select(Trayecto, plazas)
+    stmt = stmt.options(
+        joinedload(Trayecto.evento), selectinload(Trayecto.dias_recurrencia)
+    ).where(
+        Trayecto.estado_administrativo == EstadoTrayecto.ACTIVO, plazas > 0
     )
 
     if tipo_trayecto:
@@ -194,12 +199,8 @@ def listar_trayectos(
             Trayecto.fecha_hora_salida < datetime.combine(fecha_hasta + timedelta(days=1), time.min)
         )
 
-    trayectos = (
-        db.scalars(stmt.order_by(Trayecto.fecha_hora_salida.asc(), Trayecto.id_trayecto.asc()))
-        .unique()
-        .all()
-    )
-    return [_trayecto_publico_out(trayecto) for trayecto in trayectos]
+    filas = db.execute(stmt.order_by(Trayecto.fecha_hora_salida, Trayecto.id_trayecto))
+    return [_trayecto_publico_out(trayecto, libres) for trayecto, libres in filas]
 
 
 def mis_trayectos(db: Session, sesion: TokenPayload) -> List[TrayectoDetalleMiembroOut]:
@@ -240,6 +241,8 @@ def _validar_creacion(datos: TrayectoCreate) -> None:
         raise BadRequestError("Un trayecto de tipo EVENTO requiere id_evento.")
 
     if datos.tipo_trayecto == TipoTrayecto.RECURRENTE:
+        if datos.id_evento is not None:
+            raise BadRequestError("Un trayecto recurrente no puede vincularse a un evento.")
         if not datos.dias_recurrencia:
             raise BadRequestError(
                 "Un trayecto RECURRENTE requiere al menos un día de recurrencia."
@@ -269,7 +272,7 @@ def crear_trayecto(
     id_evento = None
     if datos.tipo_trayecto == TipoTrayecto.EVENTO:
         evento = db.get(Evento, datos.id_evento)
-        if evento is None or evento.estado != EstadoEvento.ACTIVO:
+        if evento is None or evento.estado not in EstadoEvento.ABIERTOS:
             raise BadRequestError("El evento indicado no existe o no está activo.")
         id_evento = evento.id_evento
 
@@ -399,7 +402,7 @@ def cancelar_trayecto(
     ).all()
     momento = ahora_bd()
     for pasajero in pasajeros:
-        pasajero.estado_participacion = EstadoParticipacion.CANCELADO_CONDUCTOR
+        pasajero.estado_participacion = EstadoParticipacion.SALIO
         pasajero.fecha_salida = momento
 
     db.commit()

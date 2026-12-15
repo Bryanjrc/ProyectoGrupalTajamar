@@ -24,9 +24,9 @@ from app.db.models import (  # noqa: E402
     Alumno,
     AsistenteConferencia,
     Curso,
+    CursoCampus,
     CursoUsuarioTajamar,
     EstadoEvento,
-    EstadoGrupo,
     EstadoMiembro,
     EstadoTrayecto,
     EtiquetaGrupo,
@@ -70,10 +70,12 @@ def _get_or_create_rol(db, nombre: str) -> Rol:
 
 def _get_or_create_curso(db, codigo: str, nombre: str, anio: str) -> Curso:
     curso = db.scalar(
-        select(Curso).where(Curso.codigo_curso == codigo, Curso.anio_academico == anio)
+        select(Curso).where(Curso.enlace.has(CursoCampus.codigo == codigo))
     )
     if curso is None:
-        curso = Curso(codigo_curso=codigo, nombre_curso=nombre, anio_academico=anio)
+        inicio, fin = map(int, anio.split("-"))
+        curso = Curso(enlace=CursoCampus(codigo=codigo), nombre_curso=nombre,
+                      fecha_inicio=datetime(inicio, 9, 1), fecha_fin=datetime(fin, 6, 30))
         db.add(curso)
         db.flush()
     return curso
@@ -87,7 +89,7 @@ def _get_or_create_alumno(db, nombre: str, apellidos: str, email: str) -> Alumno
             apellidos=apellidos,
             email_institucional=email,
             activo=True,
-            fecha_alta=ahora_bd(),
+            rol=_get_or_create_rol(db, "ALUMNO"),
         )
         db.add(alumno)
         db.flush()
@@ -95,7 +97,7 @@ def _get_or_create_alumno(db, nombre: str, apellidos: str, email: str) -> Alumno
 
 
 def _get_or_create_asignacion(
-    db, alumno: Alumno, curso: Curso, rol: Rol
+    db, alumno: Alumno, curso: Curso
 ) -> CursoUsuarioTajamar:
     asignacion = db.scalar(
         select(CursoUsuarioTajamar).where(
@@ -107,8 +109,6 @@ def _get_or_create_asignacion(
         asignacion = CursoUsuarioTajamar(
             id_alumno=alumno.id_alumno,
             id_curso=curso.id_curso,
-            id_rol=rol.id_rol,
-            activo=True,
         )
         db.add(asignacion)
         db.flush()
@@ -120,7 +120,8 @@ def main() -> None:
     with SessionLocal() as db:
         seed_catalogos(db)
 
-        roles = {nombre: _get_or_create_rol(db, nombre) for nombre in ROLES}
+        for nombre in ROLES:
+            _get_or_create_rol(db, nombre)
         cursos = {
             codigo: _get_or_create_curso(db, codigo, nombre, anio)
             for codigo, nombre, anio in CURSOS
@@ -131,7 +132,7 @@ def main() -> None:
             alumno = _get_or_create_alumno(db, nombre, apellidos, email)
             for indice, codigo in enumerate(codigos):
                 asignacion = _get_or_create_asignacion(
-                    db, alumno, cursos[codigo], roles["ALUMNO"]
+                    db, alumno, cursos[codigo]
                 )
                 if indice == 0:
                     asignaciones[email] = asignacion
@@ -165,9 +166,8 @@ def main() -> None:
                 fecha_inicio=inicio,
                 fecha_fin=inicio + timedelta(hours=2),
                 ubicacion="Salón de actos Tajamar",
-                estado=EstadoEvento.ACTIVO,
+                estado=EstadoEvento.PROGRAMADO,
                 creado_por_id_curso_tajamar=demo.id_cursos_tajamar,
-                fecha_creacion=ahora_bd(),
             )
             db.add(conferencia)
             db.flush()
@@ -193,9 +193,8 @@ def main() -> None:
                 fecha_inicio=inicio,
                 fecha_fin=inicio + timedelta(days=2),
                 ubicacion="Aula 2.4 Tajamar",
-                estado=EstadoEvento.ACTIVO,
+                estado=EstadoEvento.PROGRAMADO,
                 creado_por_id_curso_tajamar=demo.id_cursos_tajamar,
-                fecha_creacion=ahora_bd(),
             )
             db.add(hackathon)
             db.flush()
@@ -205,8 +204,6 @@ def main() -> None:
                 nombre_grupo="Los Innovadores",
                 creador_id_curso_tajamar=conductor.id_cursos_tajamar,
                 max_miembros=4,
-                estado=EstadoGrupo.ACTIVO,
-                fecha_creacion=ahora_bd(),
             )
             db.add(grupo)
             db.flush()
@@ -235,7 +232,6 @@ def main() -> None:
                     latitud=Decimal("40.398330"),
                     longitud=Decimal("-3.648560"),
                     place_id_externo="tajamar-sede",
-                    es_frecuente=True,
                 )
                 db.add(origen)
                 db.flush()
@@ -245,7 +241,6 @@ def main() -> None:
                     latitud=Decimal("40.416800"),
                     longitud=Decimal("-3.703800"),
                     place_id_externo="sol",
-                    es_frecuente=True,
                 )
                 db.add(destino)
                 db.flush()

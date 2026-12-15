@@ -2,6 +2,7 @@
 
 import os
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
@@ -34,10 +35,11 @@ from app.db.models import (  # noqa: E402
     Alumno,
     Base,
     Curso,
+    CursoCampus,
     CursoUsuarioTajamar,
     Rol,
 )
-from app.db.seed import seed_catalogos, sincronizar_etiquetas_cursos  # noqa: E402
+from app.db.seed import crear_tablas, seed_catalogos, sincronizar_etiquetas_cursos  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import auth_service  # noqa: E402
@@ -57,7 +59,7 @@ def client() -> TestClient:
 @pytest.fixture(autouse=True)
 def reset_database() -> None:
     Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    crear_tablas()
     with SessionLocal() as db:
         seed_catalogos(db)
     yield
@@ -81,14 +83,15 @@ def _get_or_create_rol(db, nombre: str) -> Rol:
 def _get_or_create_curso(db, codigo: str, nombre: str) -> Curso:
     curso = db.scalar(
         select(Curso).where(
-            Curso.codigo_curso == codigo, Curso.anio_academico == "2025-2026"
+            Curso.enlace.has(CursoCampus.codigo == codigo)
         )
     )
     if curso is None:
         curso = Curso(
-            codigo_curso=codigo,
+            enlace=CursoCampus(codigo=codigo),
             nombre_curso=nombre,
-            anio_academico="2025-2026",
+            fecha_inicio=datetime(2025, 9, 1),
+            fecha_fin=datetime(2026, 6, 30),
         )
         db.add(curso)
         db.flush()
@@ -110,6 +113,7 @@ def registrar_usuario(
         alumno = db.scalar(select(Alumno).where(Alumno.email_institucional == email))
         if alumno is None:
             alumno = Alumno(
+                rol=rol_obj,
                 nombre=nombre,
                 apellidos=apellidos,
                 email_institucional=email,
@@ -125,15 +129,12 @@ def registrar_usuario(
                 select(CursoUsuarioTajamar).where(
                     CursoUsuarioTajamar.id_alumno == alumno.id_alumno,
                     CursoUsuarioTajamar.id_curso == curso.id_curso,
-                    CursoUsuarioTajamar.id_rol == rol_obj.id_rol,
                 )
             )
             if asignacion is None:
                 asignacion = CursoUsuarioTajamar(
                     id_alumno=alumno.id_alumno,
                     id_curso=curso.id_curso,
-                    id_rol=rol_obj.id_rol,
-                    activo=True,
                 )
                 db.add(asignacion)
                 db.flush()
@@ -175,6 +176,7 @@ def registrar_usuario(
 def crear_alumno_sin_curso(email: str) -> int:
     with SessionLocal() as db:
         alumno = Alumno(
+            rol=_get_or_create_rol(db, "ALUMNO"),
             nombre="Sin",
             apellidos="Curso",
             email_institucional=email,

@@ -5,12 +5,13 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Base, Curso, EtiquetaGrupo, Ubicacion
+from app.db.ddl import ejecutar_sql
+from app.db.models import Base, Curso, CursoCampus, EtiquetaGrupo, Ubicacion
 from app.db.session import SessionLocal, engine
 
 ETIQUETAS_INICIALES = [
-    {"nombre_etiqueta": "General", "color": "#ea580c"},
-    {"nombre_etiqueta": "Extraescolares", "color": "#db2777"},
+    {"nombre_etiqueta": "General"},
+    {"nombre_etiqueta": "Extraescolares"},
 ]
 
 # Coordenadas aproximadas (OpenStreetMap) de puntos habituales en Madrid.
@@ -50,20 +51,32 @@ UBICACIONES_FRECUENTES = [
 
 def crear_tablas() -> None:
     """Crea las tablas si no existen (útil en desarrollo; en producción usar DDL)."""
-    Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "mssql":
+        with engine.begin() as conn:
+            ejecutar_sql(conn, "01_schema_sqlserver.sql")
+    else:
+        Base.metadata.create_all(bind=engine)
 
 
 def sincronizar_etiquetas_cursos(db: Session) -> None:
     """Una etiqueta estable por curso, incluso cuando se repite el nombre."""
-    etiquetas = {e.id_curso: e for e in db.scalars(
-        select(EtiquetaGrupo).where(EtiquetaGrupo.id_curso.is_not(None))
-    )}
-    for curso in db.scalars(select(Curso)):
-        etiqueta = etiquetas.get(curso.id_curso)
+    db.flush()
+    nombres = {e.nombre_etiqueta.casefold(): e for e in db.scalars(select(EtiquetaGrupo))}
+    for curso in db.scalars(select(Curso).order_by(Curso.id_curso)):
+        if curso.enlace is None:
+            curso.enlace = CursoCampus(codigo=curso.codigo_curso)
+        etiqueta = curso.enlace.etiqueta
+        nombre = curso.nombre_curso[:100]
+        sufijo = f" ({curso.id_curso})"
+        while nombre.casefold() in nombres and nombres[nombre.casefold()] is not etiqueta:
+            nombre = curso.nombre_curso[:100-len(sufijo)] + sufijo
+            sufijo = "-" + sufijo
         if etiqueta is None:
-            db.add(EtiquetaGrupo(id_curso=curso.id_curso, nombre_etiqueta=curso.nombre_curso))
+            curso.enlace.etiqueta = etiqueta = EtiquetaGrupo(nombre_etiqueta=nombre)
         else:
-            etiqueta.nombre_etiqueta = curso.nombre_curso
+            etiqueta.nombre_etiqueta = nombre
+        nombres[nombre.casefold()] = etiqueta
+    db.flush()
 
 
 def seed_catalogos(db: Session) -> None:
@@ -77,7 +90,7 @@ def seed_catalogos(db: Session) -> None:
     existentes_ubi = set(db.scalars(select(Ubicacion.place_id_externo)).all())
     for ubicacion in UBICACIONES_FRECUENTES:
         if ubicacion["place_id_externo"] not in existentes_ubi:
-            db.add(Ubicacion(es_frecuente=True, **ubicacion))
+            db.add(Ubicacion(**ubicacion))
 
     db.commit()
 

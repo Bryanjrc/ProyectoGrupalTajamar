@@ -1,6 +1,7 @@
 """Servicio de autenticación delegada en la API externa de Tajamar."""
 
 import re
+from datetime import datetime
 from typing import Any, List
 
 import httpx
@@ -14,9 +15,9 @@ from app.db.seed import sincronizar_etiquetas_cursos
 from app.db.models import (
     Alumno,
     Curso,
+    CursoCampus,
     CursoUsuarioTajamar,
     EstadoEvento,
-    EstadoGrupo,
     EstadoMiembro,
     EstadoParticipacion,
     EstadoTrayecto,
@@ -26,7 +27,6 @@ from app.db.models import (
     PasajeroTrayecto,
     Rol,
     Trayecto,
-    ahora_bd,
 )
 from app.schemas.auth import (
     AlumnoPerfilOut,
@@ -121,25 +121,22 @@ async def autenticar_externo(user_name: str, password: str) -> ExternalAuthOut:
     return ExternalAuthOut(response=str(token_externo), role=str(rol), idrole=id_rol_int)
 
 
-def _anio_academico(curso: dict[str, Any]) -> str:
-    # Algunos cursos de Tajamar tienen ambas fechas en el año de inicio.
-    periodo = re.search(r"\b(\d{4})\s*[-/]\s*(\d{4})\b", str(curso.get("nombre", "")))
-    if periodo:
-        return f"{periodo[1]}-{periodo[2]}"
-    inicio = str(curso.get("fechaInicio") or "")[:4]
-    fin = str(curso.get("fechaFin") or "")[:4]
-    if len(inicio) == len(fin) == 4 and inicio.isdigit() and fin.isdigit():
-        if inicio == fin:
-            return inicio
-        return f"{inicio}-{fin}"
-    return "Sin definir"
+def _fechas_curso(curso: Curso, datos: dict) -> None:
+    if datos.get("fechaInicio") and datos.get("fechaFin"):
+        curso.fecha_inicio = datetime.fromisoformat(datos["fechaInicio"]).replace(tzinfo=None)
+        curso.fecha_fin = datetime.fromisoformat(datos["fechaFin"]).replace(tzinfo=None)
+        curso.enlace.estimadas = False
+    elif curso.fecha_inicio is None:
+        periodo = re.search(r"\b(\d{4})\s*[-/]\s*(\d{4})\b", curso.nombre_curso)
+        inicio, fin = map(int, periodo.groups()) if periodo else (datetime.now().year,) * 2
+        curso.fecha_inicio = datetime(inicio, 1, 1)
+        curso.fecha_fin = datetime(fin, 12, 31)
+        curso.enlace.estimadas = True
 
 
 def _sincronizar_catalogo(db: Session, cursos_externos: list[dict]) -> tuple[dict[int, Curso], int]:
     """El catálogo incluye cursos sin alumnos y cursos históricos."""
-    existentes = {c.codigo_curso: c for c in db.scalars(
-        select(Curso).where(Curso.codigo_curso.startswith("EXT-"))
-    )}
+    existentes = {c.codigo_curso: c for c in db.scalars(select(Curso))}
     cursos = {}
     nuevos = 0
     for datos in cursos_externos:
@@ -147,12 +144,14 @@ def _sincronizar_catalogo(db: Session, cursos_externos: list[dict]) -> tuple[dic
         codigo = f"EXT-{externo}"
         curso = existentes.get(codigo)
         if curso is None:
-            curso = Curso(codigo_curso=codigo)
+            curso = Curso(enlace=CursoCampus(codigo=codigo))
             existentes[codigo] = curso
             db.add(curso)
             nuevos += 1
         curso.nombre_curso = datos["nombre"].strip()[:150]
-        curso.anio_academico = _anio_academico(datos)
+        if curso.enlace is None:
+            curso.enlace = CursoCampus(codigo=codigo)
+        _fechas_curso(curso, datos)
         curso.activo = datos.get("activo", True)
         cursos[externo] = curso
     db.flush()
@@ -168,13 +167,13 @@ def _sincronizar_matriculas(
     if rol is None:
         rol = Rol(nombre_rol=nombre_rol)
         db.add(rol)
-        db.flush()
-    existentes = {}
-    for matricula in db.scalars(
+    alumno.rol = rol
+    if "imagen" in usuario:
+        alumno.imagen = usuario["imagen"]
+    db.flush()
+    existentes = {m.id_curso: m for m in db.scalars(
         select(CursoUsuarioTajamar).where(CursoUsuarioTajamar.id_alumno == alumno.id_alumno)
-    ):
-        if matricula.activo or matricula.id_curso not in existentes:
-            existentes[matricula.id_curso] = matricula
+    )}
     ids = {int(r["idCurso"]) for r in relaciones if int(r["idUsuario"]) == int(usuario["idUsuario"])}
     nuevas = 0
     for externo in sorted(ids):
@@ -184,11 +183,15 @@ def _sincronizar_matriculas(
         asignacion = existentes.get(curso.id_curso)
         if asignacion is None:
             db.add(CursoUsuarioTajamar(
-                id_alumno=alumno.id_alumno, id_curso=curso.id_curso, id_rol=rol.id_rol, activo=True
+                id_alumno=alumno.id_alumno, id_curso=curso.id_curso
             ))
             nuevas += 1
-        else:
-            asignacion.id_rol = rol.id_rol
+        elif not asignacion.activo:
+            asignacion.activo = True
+    for externo, curso in cursos.items():
+        matricula = existentes.get(curso.id_curso)
+        if externo not in ids and matricula and matricula.activo:
+            matricula.activo = False
     return nuevas
 
 
@@ -254,6 +257,7 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
         nombre_alumno = partes[0] if partes else "Usuario"
         apellidos = partes[1] if len(partes) > 1 else ""
 
+        cursos, _ = _sincronizar_catalogo(db, cursos_externos)
         alumno = db.scalar(
             select(Alumno).where(
                 func.lower(Alumno.email_institucional) == email.strip().lower()
@@ -265,10 +269,8 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
                 apellidos=apellidos,
                 email_institucional=email.strip().lower(),
                 activo=bool(usuario_externo.get("estadoUsuario", True)),
-                fecha_alta=ahora_bd(),
             )
             db.add(alumno)
-            db.flush()
         else:
             if not alumno.nombre:
                 alumno.nombre = nombre_alumno
@@ -276,7 +278,6 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
                 alumno.apellidos = apellidos
             alumno.activo = bool(usuario_externo.get("estadoUsuario", True))
 
-        cursos, _ = _sincronizar_catalogo(db, cursos_externos)
         _sincronizar_matriculas(db, alumno, usuario_externo, cursos, relaciones)
         db.commit()
         return True
@@ -330,10 +331,8 @@ async def sincronizar_todos_usuarios_externos(
                 apellidos=apellidos,
                 email_institucional=email,
                 activo=bool(usuario.get("estadoUsuario", True)),
-                fecha_alta=ahora_bd(),
             )
             db.add(alumno)
-            db.flush()
             contadores["usuarios"] += 1
         else:
             alumno.nombre = nombre or alumno.nombre
@@ -353,7 +352,7 @@ def _obtener_cursos(db: Session, id_alumno: int) -> List[CursoUsuarioTajamar]:
         select(CursoUsuarioTajamar)
         .where(
             CursoUsuarioTajamar.id_alumno == id_alumno,
-            CursoUsuarioTajamar.activo == True,  # noqa: E712
+            CursoUsuarioTajamar.activo,
             CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
         )
         .order_by(CursoUsuarioTajamar.id_cursos_tajamar.asc())
@@ -368,7 +367,7 @@ def curso_out(curso_usuario: CursoUsuarioTajamar) -> CursoUsuarioOut:
         codigo_curso=curso_usuario.curso.codigo_curso,
         nombre_curso=curso_usuario.curso.nombre_curso,
         anio_academico=curso_usuario.curso.anio_academico,
-        rol=curso_usuario.rol.nombre_rol,
+        rol=curso_usuario.alumno.rol.nombre_rol,
     )
 
 
@@ -379,7 +378,7 @@ def _token_para(alumno: Alumno, curso_usuario: CursoUsuarioTajamar, id_rol_exter
         id_cursos_tajamar=curso_usuario.id_cursos_tajamar,
         id_curso=curso_usuario.id_curso,
         codigo_curso=curso_usuario.curso.codigo_curso,
-        rol=curso_usuario.rol.nombre_rol,
+        rol=curso_usuario.alumno.rol.nombre_rol,
         id_rol_externo=id_rol_externo,
     )
 
@@ -405,7 +404,7 @@ async def login(db: Session, datos: LoginRequest) -> LoginResponse:
     )
     if alumno is None:
         raise ForbiddenError(
-            "El usuario no está dado de alta en CampusFlow (ALUMNOS). "
+            "El usuario no está dado de alta en CampusFlow (USUARIOSTAJAMAR). "
             "Contacta con la administración del centro."
         )
 
@@ -502,8 +501,7 @@ def _resumen_grupos(db: Session, sesion: TokenPayload) -> List[GrupoActivoResume
         .where(
             MiembroGrupoHackathon.id_curso_tajamar == sesion.id_cursos_tajamar,
             MiembroGrupoHackathon.estado_miembro == EstadoMiembro.ACTIVO,
-            GrupoHackathon.estado == EstadoGrupo.ACTIVO,
-            Evento.estado == EstadoEvento.ACTIVO,
+            Evento.estado.in_(EstadoEvento.ABIERTOS),
         )
     )
     grupos = db.scalars(stmt).unique().all()

@@ -6,32 +6,41 @@ cierre el DDL definitivo solo hay que ajustar dichos nombres aquí; el resto de
 la aplicación usa atributos ORM y constantes de estado, nunca SQL concatenado.
 """
 
+import re
+import hashlib
+import secrets
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
 
 from sqlalchemy import (
     Boolean,
-    DateTime,
+    DateTime as SQLDateTime,
     ForeignKey,
     Index,
     Integer,
     Numeric,
-    String,
-    Text,
+    column,
+    table,
+    Unicode as String,
+    select,
+    UnicodeText as Text,
     UniqueConstraint,
     text,
 )
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.dialects.mssql import TINYINT, DATETIME2
+from sqlalchemy.ext.hybrid import hybrid_property
+from sqlalchemy.orm import column_property, DeclarativeBase, Mapped, mapped_column, relationship
 
 
-# ---------------------------------------------------------------------------
+DateTime = SQLDateTime().with_variant(DATETIME2(), "mssql")
+
 # Nombres físicos (único punto de ajuste ante cambios del DDL)
 # ---------------------------------------------------------------------------
 class Tablas:
-    ALUMNOS = "ALUMNOS"
-    CURSOS = "CURSOS"
-    ROLES = "ROLES"
+    ALUMNOS = "USUARIOSTAJAMAR"
+    CURSOS = "CURSOSTAJAMAR"
+    ROLES = "ROLESCHARLASTAJAMAR"
     CURSOS_USUARIOS_TAJAMAR = "CURSOSUSUARIOSTAJAMAR"
     ETIQUETAS_GRUPO = "ETIQUETAS_GRUPO"
     EVENTOS = "EVENTOS"
@@ -45,40 +54,38 @@ class Tablas:
 
 
 class ColAlumnos:
-    ID = "IdAlumno"
-    NOMBRE = "Nombre"
-    APELLIDOS = "Apellidos"
-    EMAIL = "EmailInstitucional"
-    ACTIVO = "Activo"
-    FECHA_ALTA = "FechaAlta"
+    ID = "IDUSUARIO"
+    NOMBRE = "NOMBRE"
+    APELLIDOS = "APELLIDOS"
+    EMAIL = "EMAIL"
+    ACTIVO = "ESTADO"
+    IMAGEN = "IMAGEN"
+    PASSWORD = "PASSWORD"
+    ID_ROL = "IDROLE"
 
 
 class ColCursos:
-    ID = "IdCurso"
-    CODIGO = "CodigoCurso"
-    NOMBRE = "NombreCurso"
-    ANIO = "AnioAcademico"
-    ACTIVO = "Activo"
+    ID = "IDCURSO"
+    NOMBRE = "NOMBRE"
+    INICIO = "FECHAINICIO"
+    FIN = "FECHAFIN"
+    ACTIVO = "ACTIVO"
 
 
 class ColRoles:
-    ID = "IdRol"
-    NOMBRE = "NombreRol"
+    ID = "IDROLE"
+    NOMBRE = "ROLE"
 
 
 class ColCursosUsuariosTajamar:
-    ID = "IdCursosTajamar"
-    ID_ALUMNO = "IdAlumno"
-    ID_CURSO = "IdCurso"
-    ID_ROL = "IdRol"
-    ACTIVO = "Activo"
+    ID = "IDCURSOSUSUARIOS"
+    ID_ALUMNO = "IDUSUARIO"
+    ID_CURSO = "IDCURSO"
 
 
 class ColEtiquetas:
     ID = "IdEtiqueta"
-    ID_CURSO = "IdCurso"
     NOMBRE = "NombreEtiqueta"
-    COLOR = "Color"
 
 
 class ColEventos:
@@ -91,14 +98,13 @@ class ColEventos:
     FECHA_FIN = "FechaFin"
     UBICACION = "Ubicacion"
     ESTADO = "Estado"
-    CREADO_POR = "CreadoPorIdCursoTajamar"
-    FECHA_CREACION = "FechaCreacion"
+    CREADO_POR = "CreadoPorIdCursosUsuarios"
 
 
 class ColAsistentesConferencia:
-    ID = "IdAsistenteConferencia"
+    ID = "IdAsistencia"
     ID_EVENTO = "IdEvento"
-    ID_CURSO_TAJAMAR = "IdCursoTajamar"
+    ID_CURSO_TAJAMAR = "IDCURSOSUSUARIOS"
     FECHA_INSCRIPCION = "FechaInscripcion"
 
 
@@ -106,16 +112,14 @@ class ColGruposHackathon:
     ID = "IdGrupo"
     ID_EVENTO = "IdEvento"
     NOMBRE = "NombreGrupo"
-    CREADOR = "CreadorIdCursoTajamar"
+    CREADOR = "CreadorIdCursosUsuarios"
     MAX_MIEMBROS = "MaxMiembros"
-    ESTADO = "Estado"
-    FECHA_CREACION = "FechaCreacion"
 
 
 class ColMiembrosGrupo:
     ID = "IdMiembroGrupo"
     ID_GRUPO = "IdGrupo"
-    ID_CURSO_TAJAMAR = "IdCursoTajamar"
+    ID_CURSO_TAJAMAR = "IDCURSOSUSUARIOS"
     ESTADO = "EstadoMiembro"
     FECHA_UNION = "FechaUnion"
     FECHA_SALIDA = "FechaSalida"
@@ -126,14 +130,12 @@ class ColUbicaciones:
     DIRECCION = "DireccionTexto"
     LATITUD = "Latitud"
     LONGITUD = "Longitud"
-    PLACE_ID = "PlaceIdExterno"
-    ES_FRECUENTE = "EsFrecuente"
-    FECHA_CREACION = "FechaCreacion"
+    PLACE_ID = "PlaceIdGoogle"
 
 
 class ColTrayectos:
     ID = "IdTrayecto"
-    CONDUCTOR = "ConductorIdCursoTajamar"
+    CONDUCTOR = "ConductorIdCursosUsuarios"
     TIPO = "TipoTrayecto"
     ID_EVENTO = "IdEvento"
     MODALIDAD = "Modalidad"
@@ -153,10 +155,18 @@ class ColDiasRecurrencia:
     DIA = "DiaSemana"
 
 
+trayectos_estado = table(
+    "VW_TRAYECTOS_ESTADO",
+    column(ColTrayectos.ID, Integer),
+    column("PlazasDisponibles", Integer),
+    schema="dbo",
+)
+
+
 class ColPasajerosTrayecto:
     ID = "IdPasajeroTrayecto"
     ID_TRAYECTO = "IdTrayecto"
-    ID_CURSO_TAJAMAR = "IdCursoTajamarPasajero"
+    ID_CURSO_TAJAMAR = "PasajeroIdCursosUsuarios"
     ESTADO = "EstadoParticipacion"
     FECHA_UNION = "FechaUnion"
     FECHA_SALIDA = "FechaSalida"
@@ -171,13 +181,11 @@ class TipoEvento:
 
 
 class EstadoEvento:
-    ACTIVO = "ACTIVO"
+    PROGRAMADO = "PROGRAMADO"
+    EN_CURSO = "EN_CURSO"
+    FINALIZADO = "FINALIZADO"
     CANCELADO = "CANCELADO"
-
-
-class EstadoGrupo:
-    ACTIVO = "ACTIVO"
-    CANCELADO = "CANCELADO"
+    ABIERTOS = (PROGRAMADO, EN_CURSO)
 
 
 class EstadoMiembro:
@@ -205,7 +213,6 @@ class EstadoTrayecto:
 class EstadoParticipacion:
     UNIDO = "UNIDO"
     SALIO = "SALIO"
-    CANCELADO_CONDUCTOR = "CANCELADO_CONDUCTOR"
 
 
 def ahora_bd() -> datetime:
@@ -228,33 +235,64 @@ class Alumno(Base):
     activo: Mapped[bool] = mapped_column(
         ColAlumnos.ACTIVO, Boolean, nullable=False, default=True, server_default=text("1")
     )
-    fecha_alta: Mapped[datetime] = mapped_column(
-        ColAlumnos.FECHA_ALTA, DateTime, nullable=False, default=ahora_bd
+    imagen: Mapped[Optional[str]] = mapped_column(ColAlumnos.IMAGEN, String(500))
+    # La autenticación es exclusivamente externa; nunca copiar la clave institucional.
+    password_hash: Mapped[str] = mapped_column(
+        ColAlumnos.PASSWORD, String(255),
+        default=lambda: hashlib.sha256(secrets.token_bytes(32)).hexdigest(), deferred=True
     )
+    id_rol: Mapped[int] = mapped_column(ColAlumnos.ID_ROL, ForeignKey(f"{Tablas.ROLES}.{ColRoles.ID}"))
+    rol: Mapped["Rol"] = relationship(lazy="joined")
 
 
 class Curso(Base):
     __tablename__ = Tablas.CURSOS
 
-    id_curso: Mapped[int] = mapped_column(ColCursos.ID, Integer, primary_key=True, autoincrement=True)
-    codigo_curso: Mapped[str] = mapped_column(ColCursos.CODIGO, String(20), nullable=False)
-    nombre_curso: Mapped[str] = mapped_column(ColCursos.NOMBRE, String(150), nullable=False)
-    anio_academico: Mapped[str] = mapped_column(ColCursos.ANIO, String(20), nullable=False)
-    activo: Mapped[bool] = mapped_column(
-        ColCursos.ACTIVO, Boolean, nullable=False, default=True, server_default=text("1")
+    id_curso: Mapped[int] = mapped_column(ColCursos.ID, primary_key=True)
+    nombre_curso: Mapped[str] = mapped_column(ColCursos.NOMBRE, String(150))
+    fecha_inicio: Mapped[datetime] = mapped_column(ColCursos.INICIO, DateTime)
+    fecha_fin: Mapped[datetime] = mapped_column(ColCursos.FIN, DateTime)
+    activo: Mapped[bool] = mapped_column(ColCursos.ACTIVO, default=True, server_default=text("1"))
+    enlace: Mapped[Optional["CursoCampus"]] = relationship(lazy="joined", cascade="all, delete-orphan")
+
+    @property
+    def codigo_curso(self) -> str:
+        return self.enlace.codigo if self.enlace else f"EXT-{self.id_curso}"
+
+    @property
+    def anio_academico(self) -> str:
+        periodo = re.search(r"\b(\d{4})\s*[-/]\s*(\d{4})\b", self.nombre_curso)
+        if periodo:
+            return f"{periodo[1]}-{periodo[2]}"
+        inicio, fin = self.fecha_inicio.year, self.fecha_fin.year
+        return str(inicio) if inicio == fin else f"{inicio}-{fin}"
+
+
+class CursoCampus(Base):
+    """Correspondencia con el catálogo externo sin modificar las tablas del centro."""
+    __tablename__ = "VinculosCurso"
+    __table_args__ = (
+        Index("UX_Curso_Etiqueta", "IdEtiqueta", unique=True, mssql_where=text("IdEtiqueta IS NOT NULL")),
+        {"schema": "campusflow"},
     )
+    id_curso: Mapped[int] = mapped_column("IDCURSO", ForeignKey(f"{Tablas.CURSOS}.{ColCursos.ID}"), primary_key=True)
+    codigo: Mapped[str] = mapped_column("CodigoCurso", String(20), unique=True)
+    estimadas: Mapped[bool] = mapped_column("FechasEstimadas", default=False)
+    id_etiqueta: Mapped[Optional[int]] = mapped_column("IdEtiqueta", ForeignKey(f"{Tablas.ETIQUETAS_GRUPO}.{ColEtiquetas.ID}"))
+    etiqueta: Mapped[Optional["EtiquetaGrupo"]] = relationship()
 
 
 class Rol(Base):
     __tablename__ = Tablas.ROLES
 
     id_rol: Mapped[int] = mapped_column(ColRoles.ID, Integer, primary_key=True, autoincrement=True)
-    nombre_rol: Mapped[str] = mapped_column(ColRoles.NOMBRE, String(50), nullable=False)
+    nombre_rol: Mapped[str] = mapped_column(ColRoles.NOMBRE, String(50), nullable=False, unique=True)
 
 
 class CursoUsuarioTajamar(Base):
     __tablename__ = Tablas.CURSOS_USUARIOS_TAJAMAR
     __table_args__ = (
+        UniqueConstraint(ColCursosUsuariosTajamar.ID_CURSO, ColCursosUsuariosTajamar.ID_ALUMNO),
         Index("IX_CursosUsuariosTajamar_Alumno", ColCursosUsuariosTajamar.ID_ALUMNO),
     )
 
@@ -271,37 +309,40 @@ class CursoUsuarioTajamar(Base):
         ForeignKey(f"{Tablas.CURSOS}.{ColCursos.ID}"),
         nullable=False,
     )
-    id_rol: Mapped[int] = mapped_column(
-        ColCursosUsuariosTajamar.ID_ROL,
-        ForeignKey(f"{Tablas.ROLES}.{ColRoles.ID}"),
-        nullable=False,
-    )
-    activo: Mapped[bool] = mapped_column(
-        ColCursosUsuariosTajamar.ACTIVO,
-        Boolean,
-        nullable=False,
-        default=True,
-        server_default=text("1"),
-    )
-
     alumno: Mapped[Alumno] = relationship(backref="cursos_usuario", lazy="joined")
     curso: Mapped[Curso] = relationship(backref="usuarios", lazy="joined")
-    rol: Mapped[Rol] = relationship(backref="usuarios", lazy="joined")
+    baja: Mapped[Optional["BajaMatricula"]] = relationship(cascade="all, delete-orphan")
+
+    @hybrid_property
+    def activo(self):
+        return self.baja is None
+
+    @activo.expression
+    def activo(cls):
+        return ~cls.baja.has()
+
+    @activo.setter
+    def activo(self, valor: bool):
+        self.baja = None if valor else BajaMatricula()
+
+
+class BajaMatricula(Base):
+    __tablename__ = "Bajas"
+    __table_args__ = {"schema": "campusflow"}
+    id: Mapped[int] = mapped_column(
+        "IDCURSOSUSUARIOS", ForeignKey(f"{Tablas.CURSOS_USUARIOS_TAJAMAR}.{ColCursosUsuariosTajamar.ID}"),
+        primary_key=True,
+    )
 
 
 class EtiquetaGrupo(Base):
     __tablename__ = Tablas.ETIQUETAS_GRUPO
-    __table_args__ = (
-        Index("UX_Etiquetas_Curso", ColEtiquetas.ID_CURSO, unique=True,
-              mssql_where=text("IdCurso IS NOT NULL")),
+    id_etiqueta: Mapped[int] = mapped_column(ColEtiquetas.ID, primary_key=True)
+    nombre_etiqueta: Mapped[str] = mapped_column(ColEtiquetas.NOMBRE, String(100), unique=True)
+    id_curso = column_property(
+        select(CursoCampus.id_curso).where(CursoCampus.id_etiqueta == id_etiqueta)
+        .correlate_except(CursoCampus).scalar_subquery()
     )
-
-    id_etiqueta: Mapped[int] = mapped_column(ColEtiquetas.ID, Integer, primary_key=True, autoincrement=True)
-    id_curso: Mapped[Optional[int]] = mapped_column(
-        ColEtiquetas.ID_CURSO, ForeignKey(f"{Tablas.CURSOS}.{ColCursos.ID}"), nullable=True
-    )
-    nombre_etiqueta: Mapped[str] = mapped_column(ColEtiquetas.NOMBRE, String(150), nullable=False)
-    color: Mapped[Optional[str]] = mapped_column(ColEtiquetas.COLOR, String(20), nullable=True)
 
 
 class Evento(Base):
@@ -323,23 +364,19 @@ class Evento(Base):
     )
     fecha_inicio: Mapped[datetime] = mapped_column(ColEventos.FECHA_INICIO, DateTime, nullable=False)
     fecha_fin: Mapped[datetime] = mapped_column(ColEventos.FECHA_FIN, DateTime, nullable=False)
-    ubicacion: Mapped[Optional[str]] = mapped_column(ColEventos.UBICACION, String(200), nullable=True)
+    ubicacion: Mapped[Optional[str]] = mapped_column(ColEventos.UBICACION, String(150), nullable=True)
     estado: Mapped[str] = mapped_column(
         ColEventos.ESTADO,
         String(20),
         nullable=False,
-        default=EstadoEvento.ACTIVO,
-        server_default=text(f"'{EstadoEvento.ACTIVO}'"),
+        default=EstadoEvento.PROGRAMADO,
+        server_default=text(f"'{EstadoEvento.PROGRAMADO}'"),
     )
     creado_por_id_curso_tajamar: Mapped[int] = mapped_column(
         ColEventos.CREADO_POR,
         ForeignKey(f"{Tablas.CURSOS_USUARIOS_TAJAMAR}.{ColCursosUsuariosTajamar.ID}"),
         nullable=False,
     )
-    fecha_creacion: Mapped[datetime] = mapped_column(
-        ColEventos.FECHA_CREACION, DateTime, nullable=False, default=ahora_bd
-    )
-
     etiqueta: Mapped[EtiquetaGrupo] = relationship(lazy="joined")
     creador: Mapped[CursoUsuarioTajamar] = relationship(
         foreign_keys=[creado_por_id_curso_tajamar], backref="eventos_creados"
@@ -402,17 +439,6 @@ class GrupoHackathon(Base):
     max_miembros: Mapped[int] = mapped_column(
         ColGruposHackathon.MAX_MIEMBROS, Integer, nullable=False, default=4, server_default=text("4")
     )
-    estado: Mapped[str] = mapped_column(
-        ColGruposHackathon.ESTADO,
-        String(20),
-        nullable=False,
-        default=EstadoGrupo.ACTIVO,
-        server_default=text(f"'{EstadoGrupo.ACTIVO}'"),
-    )
-    fecha_creacion: Mapped[datetime] = mapped_column(
-        ColGruposHackathon.FECHA_CREACION, DateTime, nullable=False, default=ahora_bd
-    )
-
     evento: Mapped[Evento] = relationship(back_populates="grupos")
     creador: Mapped[CursoUsuarioTajamar] = relationship(
         foreign_keys=[creador_id_curso_tajamar], backref="grupos_creados"
@@ -436,6 +462,7 @@ class MiembroGrupoHackathon(Base):
             sqlite_where=text(f"{ColMiembrosGrupo.ESTADO} = '{EstadoMiembro.ACTIVO}'"),
         ),
         Index("IX_MiembrosGrupo_Curso", ColMiembrosGrupo.ID_CURSO_TAJAMAR),
+        {"implicit_returning": False},
     )
 
     id_miembro: Mapped[int] = mapped_column(
@@ -484,12 +511,6 @@ class Ubicacion(Base):
     longitud: Mapped[Decimal] = mapped_column(ColUbicaciones.LONGITUD, Numeric(9, 6), nullable=False)
     place_id_externo: Mapped[Optional[str]] = mapped_column(
         ColUbicaciones.PLACE_ID, String(100), nullable=True
-    )
-    es_frecuente: Mapped[bool] = mapped_column(
-        ColUbicaciones.ES_FRECUENTE, Boolean, nullable=False, default=False, server_default=text("0")
-    )
-    fecha_creacion: Mapped[datetime] = mapped_column(
-        ColUbicaciones.FECHA_CREACION, DateTime, nullable=False, default=ahora_bd
     )
 
 
@@ -579,7 +600,7 @@ class TrayectoDiaRecurrencia(Base):
         ForeignKey(f"{Tablas.TRAYECTOS}.{ColTrayectos.ID}"),
         primary_key=True,
     )
-    dia_semana: Mapped[int] = mapped_column(ColDiasRecurrencia.DIA, Integer, primary_key=True)
+    dia_semana: Mapped[int] = mapped_column(ColDiasRecurrencia.DIA, Integer().with_variant(TINYINT(), "mssql"), primary_key=True)
 
     trayecto: Mapped[Trayecto] = relationship(back_populates="dias_recurrencia")
 
@@ -604,6 +625,7 @@ class PasajeroTrayecto(Base):
             ColPasajerosTrayecto.ID_TRAYECTO,
             ColPasajerosTrayecto.ESTADO,
         ),
+        {"implicit_returning": False},
     )
 
     id_pasajero: Mapped[int] = mapped_column(
@@ -621,7 +643,7 @@ class PasajeroTrayecto(Base):
     )
     estado_participacion: Mapped[str] = mapped_column(
         ColPasajerosTrayecto.ESTADO,
-        String(30),
+        String(20),
         nullable=False,
         default=EstadoParticipacion.UNIDO,
         server_default=text(f"'{EstadoParticipacion.UNIDO}'"),
