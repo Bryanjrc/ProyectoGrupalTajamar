@@ -1,5 +1,6 @@
 """Servicio de autenticación delegada en la API externa de Tajamar."""
 
+import re
 from typing import Any, List
 
 import httpx
@@ -119,6 +120,18 @@ async def autenticar_externo(user_name: str, password: str) -> ExternalAuthOut:
     return ExternalAuthOut(response=str(token_externo), role=str(rol), idrole=id_rol_int)
 
 
+def _anio_academico(curso: dict[str, Any]) -> str:
+    # Algunos cursos de Tajamar tienen ambas fechas en el año de inicio.
+    periodo = re.search(r"\b(\d{4})\s*[-/]\s*(\d{4})\b", str(curso.get("nombre", "")))
+    if periodo:
+        return f"{periodo[1]}-{periodo[2]}"
+    inicio = str(curso.get("fechaInicio") or "")[:4]
+    fin = str(curso.get("fechaFin") or "")[:4]
+    if len(inicio) == len(fin) == 4 and inicio.isdigit() and fin.isdigit():
+        return f"{inicio}-{fin}"
+    return "Sin definir"
+
+
 async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
     """Sincroniza un usuario y sus cursos reales desde la API administrativa."""
     if not settings.external_sync_enabled:
@@ -127,7 +140,7 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
         return False
 
     base = settings.external_api_base_url.rstrip("/")
-    async with httpx.AsyncClient(timeout=settings.external_auth_timeout) as client:
+    async with crear_cliente_externo() as client:
         login_respuesta = await client.post(
             f"{base}/api/Auth/Login",
             json={
@@ -135,12 +148,11 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
                 "password": settings.external_sync_password,
             },
         )
-        if login_respuesta.status_code >= 400:
-            return False
+        login_respuesta.raise_for_status()
         login_datos = login_respuesta.json()
         token_admin = login_datos.get("response")
         if not token_admin:
-            return False
+            raise BadGatewayError("Tajamar no devolvió el token de sincronización.")
 
         headers = {"Authorization": f"Bearer {token_admin}"}
         usuarios_respuesta = await client.get(
@@ -151,12 +163,8 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
             f"{base}/api/CursosUsuarios", headers=headers
         )
 
-        if any(r.status_code >= 400 for r in (
-            usuarios_respuesta,
-            cursos_respuesta,
-            relaciones_respuesta,
-        )):
-            return False
+        for respuesta in (usuarios_respuesta, cursos_respuesta, relaciones_respuesta):
+            respuesta.raise_for_status()
 
         usuarios = usuarios_respuesta.json()
         cursos_externos = cursos_respuesta.json()
@@ -233,15 +241,10 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
             codigo = f"EXT-{id_curso_externo}"[:20]
             curso = db.scalar(select(Curso).where(Curso.codigo_curso == codigo))
             if curso is None:
-                inicio = str(curso_externo.get("fechaInicio", "") or "")[:10]
-                fin = str(curso_externo.get("fechaFin", "") or "")[:10]
-                anio_inicio = inicio[:4] if len(inicio) >= 4 else ""
-                anio_fin = fin[:4] if len(fin) >= 4 else ""
-                anio = f"{anio_inicio}-{anio_fin}" if anio_inicio and anio_fin else "Sin definir"
                 curso = Curso(
                     codigo_curso=codigo,
                     nombre_curso=str(curso_externo.get("nombre", "Curso externo"))[:150],
-                    anio_academico=anio[:20],
+                    anio_academico=_anio_academico(curso_externo),
                 )
                 db.add(curso)
                 db.flush()
@@ -349,17 +352,10 @@ async def sincronizar_todos_usuarios_externos(
             codigo = f"EXT-{id_curso_externo}"[:20]
             curso = db.scalar(select(Curso).where(Curso.codigo_curso == codigo))
             if curso is None:
-                inicio = str(curso_externo.get("fechaInicio", "") or "")[:10]
-                fin = str(curso_externo.get("fechaFin", "") or "")[:10]
-                anio = (
-                    f"{inicio[:4]}-{fin[:4]}"
-                    if len(inicio) >= 4 and len(fin) >= 4
-                    else "Sin definir"
-                )
                 curso = Curso(
                     codigo_curso=codigo,
                     nombre_curso=str(curso_externo.get("nombre", "Curso externo"))[:150],
-                    anio_academico=anio[:20],
+                    anio_academico=_anio_academico(curso_externo),
                 )
                 db.add(curso)
                 db.flush()
@@ -425,7 +421,14 @@ async def login(db: Session, datos: LoginRequest) -> LoginResponse:
     credenciales = await autenticar_externo(str(datos.userName), datos.password)
     email = str(datos.userName).strip().lower()
 
-    await sincronizar_usuario_externo(db, email)
+    if settings.external_sync_enabled:
+        try:
+            sincronizado = await sincronizar_usuario_externo(db, email)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            db.rollback()
+            raise BadGatewayError("No se pudo consultar la matrícula en Tajamar.") from exc
+        if not sincronizado:
+            raise ForbiddenError("No se pudo verificar una matrícula activa en Tajamar.")
 
     alumno = db.scalar(
         select(Alumno).where(

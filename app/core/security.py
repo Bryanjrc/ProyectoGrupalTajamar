@@ -85,20 +85,22 @@ def get_current_session(
 
     sesion = decodificar_token(credentials.credentials)
 
-    curso_activo = db.scalar(
-        select(CursoUsuarioTajamar.id_cursos_tajamar)
+    curso_activo = db.execute(
+        select(CursoUsuarioTajamar.id_alumno, CursoUsuarioTajamar.id_curso, Alumno.email_institucional)
         .join(Alumno, Alumno.id_alumno == CursoUsuarioTajamar.id_alumno)
         .where(
             CursoUsuarioTajamar.id_cursos_tajamar == sesion.id_cursos_tajamar,
-            CursoUsuarioTajamar.id_alumno == sesion.id_alumno,
             # MSSQL no admite "IS 1": con == True SQLAlchemy compila "= 1".
             CursoUsuarioTajamar.activo == True,  # noqa: E712
             Alumno.activo == True,  # noqa: E712
         )
-    )
+    ).one_or_none()
     if curso_activo is None:
         raise ForbiddenError(
             "El usuario autenticado no tiene un curso activo asignado en "
             "CURSOSUSUARIOSTAJAMAR."
         )
+    alumno, curso, email = curso_activo
+    if (alumno, curso, email.casefold()) != (sesion.id_alumno, sesion.id_curso, sesion.sub.casefold()):
+        raise UnauthorizedError("La matrícula de la sesión ha cambiado. Vuelve a iniciar sesión.")
     return sesion

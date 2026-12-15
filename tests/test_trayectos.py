@@ -51,6 +51,16 @@ def _crear(client, headers, **overrides):
     return client.post("/api/v1/trayectos", json=_payload(**overrides), headers=headers)
 
 
+def test_reutilizar_ubicacion_no_modifica_trayectos_anteriores(client, usuario):
+    primero = usuario("primero@tajamar365.com")
+    segundo = usuario("segundo@tajamar365.com")
+    original = _crear(client, primero["headers"], origen=NUEVA_UBICACION).json()
+    cambio = {**NUEVA_UBICACION, "direccion_texto": "Otro nombre"}
+    assert _crear(client, segundo["headers"], origen=cambio).status_code == 201
+    actual = client.get(f"/api/v1/trayectos/{original['id_trayecto']}", headers=primero["headers"])
+    assert actual.json()["origen"] == original["origen"]
+
+
 def test_validaciones_creacion_y_trayecto_recurrente(client, usuario):
     conductor = usuario("conductor@tajamar365.com")
 

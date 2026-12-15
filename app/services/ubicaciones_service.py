@@ -36,14 +36,8 @@ def obtener_o_crear_ubicacion(db: Session, datos: UbicacionCreate) -> Ubicacion:
         )
 
     if existente is not None:
-        # Las ubicaciones frecuentes conservan su texto canónico (p. ej. sede
-        # Tajamar). En ubicaciones de usuario se refresca el texto más reciente.
-        if not existente.es_frecuente:
-            existente.direccion_texto = datos.direccion_texto
-            existente.latitud = latitud
-            existente.longitud = longitud
-        if datos.place_id_externo and not existente.place_id_externo:
-            existente.place_id_externo = datos.place_id_externo
+        # La ubicación puede estar vinculada a trayectos de otros conductores.
+        # Reutilizarla no debe modificar sus direcciones ni sus coordenadas.
         return existente
 
     ubicacion = Ubicacion(

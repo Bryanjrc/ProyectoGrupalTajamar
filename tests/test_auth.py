@@ -18,6 +18,37 @@ def _login(client, email: str, password: str = "12345"):
     )
 
 
+def test_primer_login_sin_alta_manual(client, monkeypatch, mock_external_auth):
+    email = "nuevo@tajamar365.com"
+    monkeypatch.setattr(settings, "external_sync_enabled", True)
+    monkeypatch.setattr(settings, "external_sync_username", "admin@test.invalid")
+    monkeypatch.setattr(settings, "external_sync_password", "mock")
+    respuestas = {
+        "/api/Auth/Login": {"response": "mock", "role": "ALUMNO", "idrole": 2},
+        "/api/Admin/UsuariosActivos": [{"idUsuario": 12, "email": email, "usuario": "Ana Ruiz"}],
+        "/api/CursosUsuarios": [{"idUsuario": 12, "idCurso": 37}],
+        "/api/Cursos": [{"idCurso": 37, "nombre": "Desarrollo 2026-2027",
+                         "fechaInicio": "2026-09-01", "fechaFin": "2026-12-01"}],
+    }
+    mock_external_auth(lambda req: httpx.Response(200, json=respuestas[req.url.path]))
+    primero = _login(client, email)
+    assert primero.status_code == 200
+    curso, = primero.json()["cursos_disponibles"]
+    assert curso["anio_academico"] == "2026-2027"
+    assert curso["codigo_curso"] == "EXT-37"
+    assert _login(client, email).json()["cursos_disponibles"] == [curso]
+
+
+def test_token_de_otra_matricula_con_ids_coincidentes(client, usuario):
+    user = usuario("alumno@tajamar365.com")
+    token = user["headers"]["Authorization"].split()[1]
+    claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    claims["sub"] = "otro@tajamar365.com"
+    antiguo = jwt.encode(claims, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    respuesta = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {antiguo}"})
+    assert respuesta.status_code == 401
+
+
 def test_login_un_curso_y_me(client, auth_ok, usuario):
     user = usuario(
         "naim.zambrano@tajamar365.com",
