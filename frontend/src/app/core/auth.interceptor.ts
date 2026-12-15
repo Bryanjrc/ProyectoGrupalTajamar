@@ -15,8 +15,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const esLogin = req.url.endsWith('/auth/login');
   let peticion = req;
 
+  const token = auth.sesion()?.access_token;
   if (esApi && !esLogin) {
-    const token = auth.sesion()?.access_token;
     if (token) {
       peticion = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
     }
@@ -24,7 +24,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(peticion).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && error.status === 401 && esApi && !esLogin) {
+      if (error instanceof HttpErrorResponse && error.status === 401 && esApi && !esLogin
+          && token === auth.sesion()?.access_token) {
         const estabaAutenticado = auth.autenticado();
         auth.cerrarSesion(false);
         if (estabaAutenticado) {

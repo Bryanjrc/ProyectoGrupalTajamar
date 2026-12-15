@@ -61,7 +61,7 @@ export class TrayectosLista {
       const [tablon, frecuentes, eventos, mios] = await Promise.all([
         this.api.getTrayectos().toPromise().then((x) => x ?? []),
         this.api.getUbicacionesFrecuentes().toPromise().then((x) => x ?? []),
-        this.api.getEventos({ tipo_evento: 'HACKATHON' }).toPromise().then((x) => x ?? []),
+        this.api.getEventos().toPromise().then((x) => x ?? []),
         this.api.getMisTrayectos().toPromise().then((x) => x ?? []),
       ]);
       this.tablon.set(tablon);
@@ -139,6 +139,14 @@ export class TrayectosLista {
       this.toast.error('Selecciona al menos un día para el trayecto recurrente');
       return;
     }
+    if (this.tipo() === 'EVENTO' && !this.eventoId()) {
+      this.toast.error('Selecciona el evento asociado');
+      return;
+    }
+    if (this.modalidad() === 'IDA_Y_VUELTA' && (!this.regreso() || this.regreso() <= this.salida())) {
+      this.toast.error('Indica un regreso posterior a la salida');
+      return;
+    }
     const payload: TrayectoCreate = {
       tipo_trayecto: this.tipo(),
       id_evento: this.tipo() === 'EVENTO' ? this.eventoId() : null,
@@ -146,7 +154,7 @@ export class TrayectosLista {
       origen,
       destino,
       fecha_hora_salida: desdeInputDatetimeLocal(this.salida()),
-      fecha_hora_regreso: this.modalidad() === 'SOLO_IDA' || !this.regreso() ? null : desdeInputDatetimeLocal(this.regreso()),
+      fecha_hora_regreso: this.modalidad() === 'IDA_Y_VUELTA' ? desdeInputDatetimeLocal(this.regreso()) : null,
       dias_recurrencia: this.tipo() === 'RECURRENTE' ? this.dias() : [],
       plazas_totales: Number(this.plazas()),
       divide_gastos: this.divideGastos(),

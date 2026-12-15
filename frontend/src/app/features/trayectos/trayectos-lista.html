@@ -115,7 +115,7 @@
                 <label for="tr-salida">Salida</label>
                 <input id="tr-salida" class="input" type="datetime-local" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
               </div>
-              @if (modalidad() !== 'SOLO_IDA') {
+              @if (modalidad() === 'IDA_Y_VUELTA') {
                 <div class="field">
                   <label for="tr-regreso">Regreso</label>
                   <input id="tr-regreso" class="input" type="datetime-local" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />

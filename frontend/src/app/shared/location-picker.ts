@@ -165,7 +165,9 @@ export class LocationPicker implements AfterViewInit, OnDestroy {
         fillColor: '#0e6b74',
         fillOpacity: 0.85,
       });
-      marker.bindTooltip(etiquetaCorta(f.direccion_texto), { direction: 'top' });
+      const label = document.createElement('span');
+      label.textContent = etiquetaCorta(f.direccion_texto);
+      marker.bindTooltip(label, { direction: 'top' });
       marker.on('click', () => this.seleccionarFrecuente(f));
       marker.addTo(this.capaFrecuentes);
     }

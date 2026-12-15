@@ -33,8 +33,7 @@ function decodificarPayload(token: string): ClaimsJwt | null {
 function tokenVigente(token: string): boolean {
   const claims = decodificarPayload(token);
   if (!claims) return false;
-  if (claims.exp && claims.exp * 1000 <= Date.now()) return false;
-  return true;
+  return typeof claims.exp === 'number' && claims.exp * 1000 > Date.now();
 }
 
 @Injectable({ providedIn: 'root' })
@@ -112,7 +111,6 @@ export class AuthService {
     const res = await firstValueFrom(this.api.login(userName.trim(), password));
     const sesion: SesionGuardada = {
       access_token: res.access_token,
-      external_token: res.external_token,
       role: res.role,
       idrole: res.idrole,
       id_cursos_tajamar_activo: res.id_cursos_tajamar_activo,
@@ -153,9 +151,11 @@ export class AuthService {
 
   async refrescarPerfil(): Promise<MeResponse | null> {
     if (!this.autenticado()) return null;
+    const token = this._sesion()?.access_token;
     this._cargandoPerfil.set(true);
     try {
       const perfil = await firstValueFrom(this.api.getMe());
+      if (token !== this._sesion()?.access_token) return null;
       this._perfil.set(perfil);
       const actual = this._sesion();
       if (actual) {

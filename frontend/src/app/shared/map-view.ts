@@ -91,7 +91,11 @@ export class MapView implements AfterViewInit, OnDestroy {
     for (const p of validos) {
       const color = p.tipo === 'destino' ? '#f59e0b' : p.tipo === 'origen' ? '#0e6b74' : '#2563eb';
       const marker = L.marker([p.lat, p.lng], { icon: this.pinIcon(color), keyboard: false });
-      if (p.titulo) marker.bindTooltip(p.titulo, { direction: 'top', offset: [0, -34] });
+      if (p.titulo) {
+        const label = document.createElement('span');
+        label.textContent = p.titulo;
+        marker.bindTooltip(label, { direction: 'top', offset: [0, -34] });
+      }
       marker.addTo(this.capa);
     }
     if (validos.length >= 2) {

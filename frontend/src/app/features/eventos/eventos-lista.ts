@@ -119,6 +119,7 @@ export class EventosLista {
   }
 
   async crearEvento(): Promise<void> {
+    if (this.creando()) return;
     const f = this.form();
     if (!f.titulo.trim() || !f.fecha_inicio || !f.fecha_fin) {
       this.toast.error('Completa título y fechas del evento');
@@ -142,6 +143,10 @@ export class EventosLista {
         .toPromise();
       this.toast.ok('Evento creado correctamente');
       this.modalCrear.set(false);
+      this.busqueda.set('');
+      this.tipoFiltro.set('');
+      this.etiquetaFiltro.set(null);
+      this.mes.set(f.fecha_inicio.slice(0, 7));
       await this.aplicarFiltros();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
