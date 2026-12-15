@@ -58,6 +58,7 @@ class ColCursos:
     CODIGO = "CodigoCurso"
     NOMBRE = "NombreCurso"
     ANIO = "AnioAcademico"
+    ACTIVO = "Activo"
 
 
 class ColRoles:
@@ -239,6 +240,9 @@ class Curso(Base):
     codigo_curso: Mapped[str] = mapped_column(ColCursos.CODIGO, String(20), nullable=False)
     nombre_curso: Mapped[str] = mapped_column(ColCursos.NOMBRE, String(150), nullable=False)
     anio_academico: Mapped[str] = mapped_column(ColCursos.ANIO, String(20), nullable=False)
+    activo: Mapped[bool] = mapped_column(
+        ColCursos.ACTIVO, Boolean, nullable=False, default=True, server_default=text("1")
+    )
 
 
 class Rol(Base):

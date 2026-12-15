@@ -129,8 +129,67 @@ def _anio_academico(curso: dict[str, Any]) -> str:
     inicio = str(curso.get("fechaInicio") or "")[:4]
     fin = str(curso.get("fechaFin") or "")[:4]
     if len(inicio) == len(fin) == 4 and inicio.isdigit() and fin.isdigit():
+        if inicio == fin:
+            return inicio
         return f"{inicio}-{fin}"
     return "Sin definir"
+
+
+def _sincronizar_catalogo(db: Session, cursos_externos: list[dict]) -> tuple[dict[int, Curso], int]:
+    """El catálogo incluye cursos sin alumnos y cursos históricos."""
+    existentes = {c.codigo_curso: c for c in db.scalars(
+        select(Curso).where(Curso.codigo_curso.startswith("EXT-"))
+    )}
+    cursos = {}
+    nuevos = 0
+    for datos in cursos_externos:
+        externo = int(datos["idCurso"])
+        codigo = f"EXT-{externo}"
+        curso = existentes.get(codigo)
+        if curso is None:
+            curso = Curso(codigo_curso=codigo)
+            existentes[codigo] = curso
+            db.add(curso)
+            nuevos += 1
+        curso.nombre_curso = datos["nombre"].strip()[:150]
+        curso.anio_academico = _anio_academico(datos)
+        curso.activo = datos.get("activo", True)
+        cursos[externo] = curso
+    db.flush()
+    sincronizar_etiquetas_cursos(db)
+    return cursos, nuevos
+
+
+def _sincronizar_matriculas(
+    db: Session, alumno: Alumno, usuario: dict, cursos: dict[int, Curso], relaciones: list[dict]
+) -> int:
+    nombre_rol = (usuario.get("role") or "ALUMNO").strip().upper()
+    rol = db.scalar(select(Rol).where(Rol.nombre_rol == nombre_rol))
+    if rol is None:
+        rol = Rol(nombre_rol=nombre_rol)
+        db.add(rol)
+        db.flush()
+    existentes = {}
+    for matricula in db.scalars(
+        select(CursoUsuarioTajamar).where(CursoUsuarioTajamar.id_alumno == alumno.id_alumno)
+    ):
+        if matricula.activo or matricula.id_curso not in existentes:
+            existentes[matricula.id_curso] = matricula
+    ids = {int(r["idCurso"]) for r in relaciones if int(r["idUsuario"]) == int(usuario["idUsuario"])}
+    nuevas = 0
+    for externo in sorted(ids):
+        curso = cursos.get(externo)
+        if curso is None:
+            continue
+        asignacion = existentes.get(curso.id_curso)
+        if asignacion is None:
+            db.add(CursoUsuarioTajamar(
+                id_alumno=alumno.id_alumno, id_curso=curso.id_curso, id_rol=rol.id_rol, activo=True
+            ))
+            nuevas += 1
+        else:
+            asignacion.id_rol = rol.id_rol
+    return nuevas
 
 
 async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
@@ -217,56 +276,8 @@ async def sincronizar_usuario_externo(db: Session, email: str) -> bool:
                 alumno.apellidos = apellidos
             alumno.activo = bool(usuario_externo.get("estadoUsuario", True))
 
-        rol_externo = str(usuario_externo.get("role", "ALUMNO")).strip() or "ALUMNO"
-        rol = db.scalar(select(Rol).where(Rol.nombre_rol == rol_externo))
-        if rol is None:
-            rol = Rol(nombre_rol=rol_externo)
-            db.add(rol)
-            db.flush()
-
-        id_usuario_externo = int(usuario_externo["idUsuario"])
-        relaciones_usuario = [
-            r for r in relaciones
-            if int(r.get("idUsuario", 0)) == id_usuario_externo
-        ]
-
-        for relacion in relaciones_usuario:
-            id_curso_externo = int(relacion.get("idCurso", 0))
-            curso_externo = next(
-                (c for c in cursos_externos if int(c.get("idCurso", 0)) == id_curso_externo),
-                None,
-            )
-            if curso_externo is None:
-                continue
-
-            codigo = f"EXT-{id_curso_externo}"[:20]
-            curso = db.scalar(select(Curso).where(Curso.codigo_curso == codigo))
-            if curso is None:
-                curso = Curso(
-                    codigo_curso=codigo,
-                    nombre_curso=str(curso_externo.get("nombre", "Curso externo"))[:150],
-                    anio_academico=_anio_academico(curso_externo),
-                )
-                db.add(curso)
-                db.flush()
-
-            asignacion = db.scalar(
-                select(CursoUsuarioTajamar).where(
-                    CursoUsuarioTajamar.id_alumno == alumno.id_alumno,
-                    CursoUsuarioTajamar.id_curso == curso.id_curso,
-                )
-            )
-            if asignacion is None:
-                db.add(
-                    CursoUsuarioTajamar(
-                        id_alumno=alumno.id_alumno,
-                        id_curso=curso.id_curso,
-                        id_rol=rol.id_rol,
-                        activo=True,
-                    )
-                )
-
-        sincronizar_etiquetas_cursos(db)
+        cursos, _ = _sincronizar_catalogo(db, cursos_externos)
+        _sincronizar_matriculas(db, alumno, usuario_externo, cursos, relaciones)
         db.commit()
         return True
 
@@ -279,7 +290,7 @@ async def sincronizar_todos_usuarios_externos(
     base = settings.external_api_base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {token_admin}"}
 
-    async with httpx.AsyncClient(timeout=settings.external_auth_timeout) as client:
+    async with crear_cliente_externo() as client:
         usuarios_respuesta = await client.get(
             f"{base}/api/Admin/UsuariosActivos", headers=headers
         )
@@ -296,15 +307,11 @@ async def sincronizar_todos_usuarios_externos(
         cursos_externos = cursos_respuesta.json()
         relaciones = relaciones_respuesta.json()
 
-    contadores = {"usuarios": 0, "cursos": 0, "asignaciones": 0}
+    cursos, nuevos = _sincronizar_catalogo(db, cursos_externos)
+    contadores = {"usuarios": 0, "cursos": nuevos, "asignaciones": 0}
 
-    rol = db.scalar(select(Rol).where(Rol.nombre_rol == "ALUMNO"))
-    if rol is None:
-        rol = Rol(nombre_rol="ALUMNO")
-        db.add(rol)
-        db.flush()
-
-    for usuario in usuarios:
+    # UsuariosActivos puede devolver varias filas para el mismo idUsuario.
+    for usuario in {int(u["idUsuario"]): u for u in usuarios}.values():
         email = str(usuario.get("email", "")).strip().lower()
         if not email:
             continue
@@ -333,54 +340,10 @@ async def sincronizar_todos_usuarios_externos(
             alumno.apellidos = apellidos or alumno.apellidos
             alumno.activo = bool(usuario.get("estadoUsuario", True))
 
-        id_usuario_externo = int(usuario.get("idUsuario", 0))
-        relaciones_usuario = [
-            r for r in relaciones if int(r.get("idUsuario", 0)) == id_usuario_externo
-        ]
+        contadores["asignaciones"] += _sincronizar_matriculas(
+            db, alumno, usuario, cursos, relaciones
+        )
 
-        for relacion in relaciones_usuario:
-            id_curso_externo = int(relacion.get("idCurso", 0))
-            curso_externo = next(
-                (
-                    c
-                    for c in cursos_externos
-                    if int(c.get("idCurso", 0)) == id_curso_externo
-                ),
-                None,
-            )
-            if curso_externo is None:
-                continue
-
-            codigo = f"EXT-{id_curso_externo}"[:20]
-            curso = db.scalar(select(Curso).where(Curso.codigo_curso == codigo))
-            if curso is None:
-                curso = Curso(
-                    codigo_curso=codigo,
-                    nombre_curso=str(curso_externo.get("nombre", "Curso externo"))[:150],
-                    anio_academico=_anio_academico(curso_externo),
-                )
-                db.add(curso)
-                db.flush()
-                contadores["cursos"] += 1
-
-            asignacion = db.scalar(
-                select(CursoUsuarioTajamar).where(
-                    CursoUsuarioTajamar.id_alumno == alumno.id_alumno,
-                    CursoUsuarioTajamar.id_curso == curso.id_curso,
-                )
-            )
-            if asignacion is None:
-                db.add(
-                    CursoUsuarioTajamar(
-                        id_alumno=alumno.id_alumno,
-                        id_curso=curso.id_curso,
-                        id_rol=rol.id_rol,
-                        activo=True,
-                    )
-                )
-                contadores["asignaciones"] += 1
-
-    sincronizar_etiquetas_cursos(db)
     db.commit()
     return contadores
 
@@ -391,6 +354,7 @@ def _obtener_cursos(db: Session, id_alumno: int) -> List[CursoUsuarioTajamar]:
         .where(
             CursoUsuarioTajamar.id_alumno == id_alumno,
             CursoUsuarioTajamar.activo == True,  # noqa: E712
+            CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
         )
         .order_by(CursoUsuarioTajamar.id_cursos_tajamar.asc())
     )

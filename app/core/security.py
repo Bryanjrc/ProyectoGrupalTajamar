@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.exceptions import ForbiddenError, UnauthorizedError
-from app.db.models import Alumno, CursoUsuarioTajamar
+from app.db.models import Alumno, Curso, CursoUsuarioTajamar
 from app.db.session import get_db
 from app.schemas.auth import TokenPayload
 
@@ -92,6 +92,7 @@ def get_current_session(
             CursoUsuarioTajamar.id_cursos_tajamar == sesion.id_cursos_tajamar,
             # MSSQL no admite "IS 1": con == True SQLAlchemy compila "= 1".
             CursoUsuarioTajamar.activo == True,  # noqa: E712
+            CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
             Alumno.activo == True,  # noqa: E712
         )
     ).one_or_none()

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.db.models import (
     AsistenteConferencia,
+    Curso,
     CursoUsuarioTajamar,
     EstadoEvento,
     EstadoGrupo,
@@ -224,6 +225,7 @@ def _etiquetas_permitidas(sesion: TokenPayload):
     cursos = select(CursoUsuarioTajamar.id_curso).where(
         CursoUsuarioTajamar.id_alumno == sesion.id_alumno,
         CursoUsuarioTajamar.activo == True,  # noqa: E712
+        CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
     )
     comunes = [e["nombre_etiqueta"] for e in ETIQUETAS_INICIALES]
     return select(EtiquetaGrupo).where(

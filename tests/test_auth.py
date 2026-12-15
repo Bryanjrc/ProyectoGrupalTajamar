@@ -1,13 +1,17 @@
 """Pruebas de autenticación delegada, JWT y perfil de sesión."""
 
+import asyncio
 import json
 import time
 
 import httpx
 import jwt
 import pytest
+from sqlalchemy import select
 
 from app.core.config import settings
+from app.db.models import Curso, EtiquetaGrupo
+from app.services.auth_service import sincronizar_todos_usuarios_externos
 from tests.conftest import crear_alumno_sin_curso
 
 
@@ -16,6 +20,37 @@ def _login(client, email: str, password: str = "12345"):
         "/api/v1/auth/login",
         json={"userName": email, "password": password},
     )
+
+
+def test_catalogo_completo_y_roles(client, db_session, mock_external_auth):
+    usuario = {"idUsuario": 12, "email": "docente@tajamar365.com", "role": "PROFESOR"}
+    cursos = [
+        {"idCurso": 37, "nombre": "Sistemas", "activo": True},
+        {"idCurso": 38, "nombre": "Histórico", "activo": False},
+        {"idCurso": 39, "nombre": "Sin matrículas", "activo": True},
+    ]
+    respuestas = {
+        "/api/Auth/Login": {"response": "mock", "role": "PROFESOR", "idrole": 1},
+        "/api/Admin/UsuariosActivos": [usuario, usuario],
+        "/api/CursosUsuarios": [{"idUsuario": 12, "idCurso": x} for x in (37, 38)],
+        "/api/Cursos": cursos,
+    }
+    mock_external_auth(lambda req: httpx.Response(200, json=respuestas[req.url.path]))
+    altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
+    assert altas == {"usuarios": 1, "cursos": 3, "asignaciones": 2}
+    assert db_session.scalar(select(Curso).where(Curso.codigo_curso == "EXT-39")).activo
+    login = _login(client, usuario["email"]).json()
+    curso, = login["cursos_disponibles"]
+    assert (curso["nombre_curso"], curso["rol"]) == ("Sistemas", "PROFESOR")
+    headers = {"Authorization": f"Bearer {login['access_token']}"}
+    etiquetas = client.get("/api/v1/eventos/etiquetas", headers=headers).json()
+    assert [e["nombre_etiqueta"] for e in etiquetas if e["id_curso"]] == ["Sistemas"]
+    cursos[0]["activo"] = False
+    cursos[1].update(activo=True, nombre="Big Data")
+    altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
+    assert not any(altas.values())
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 403
+    assert db_session.scalar(select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Big Data"))
 
 
 def test_primer_login_sin_alta_manual(client, monkeypatch, mock_external_auth):

@@ -153,6 +153,11 @@ primer acceso, configura `EXTERNAL_SYNC_ENABLED=true`, `EXTERNAL_SYNC_USERNAME`
 y `EXTERNAL_SYNC_PASSWORD` en el entorno del backend con una cuenta administrativa.
 Para importar en bloque ejecuta `python scripts/sync_external_users.py` con esas
 credenciales. Sin sincronización se necesitan matrículas ya importadas.
+La importación conserva el catálogo completo de `/api/Cursos`, incluso cursos
+sin matrículas, y usa los roles de `/api/Admin/UsuariosActivos`. Para seleccionar
+curso o etiquetar eventos deben estar activos tanto el curso como la matrícula.
+En instalaciones anteriores, vuelve a ejecutar `sql/01_schema_sqlserver.sql`
+antes de sincronizar para añadir `CURSOS.Activo`.
 
 ### Probar el login sin la API real
 
@@ -345,7 +350,7 @@ $env:TEST_DB_URL = "mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Validado con SQL Server 2025 Express + ODBC Driver 18: 28/28 tests en verde,
+Validado con SQL Server 2025 Express + ODBC Driver 18: 30/30 tests en verde,
 DDL/seed ejecutados con `sqlcmd`, y smoke completo con `seed_demo.py` y
 `AUTO_CREATE_TABLES=false`.
 
