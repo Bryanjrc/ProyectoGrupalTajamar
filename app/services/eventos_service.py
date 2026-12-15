@@ -284,7 +284,11 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
         id_generado = evento.id_evento
         db.commit()
 
-    return _evento_out(_cargar_evento(db, id_generado), sesion.id_cursos_tajamar)
+    with SessionLocal() as nueva_sesion:
+        evento_confirmado = _cargar_evento(nueva_sesion, id_generado)
+        if evento_confirmado is None:
+            raise RuntimeError("El evento no pudo confirmarse después de insertarlo.")
+        return _evento_out(evento_confirmado, sesion.id_cursos_tajamar)
 
 
 def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:
