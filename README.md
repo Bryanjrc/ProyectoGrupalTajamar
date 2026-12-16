@@ -238,6 +238,11 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
 
 ## Configuración SQL Server
 
+### Modelo entidad-relación
+
+El diagrama completo de tablas, claves y relaciones está disponible en
+[**docs/modelo_entidad_relacion.md**](docs/modelo_entidad_relacion.md).
+
 ### Trabajar en equipo con Azure SQL
 
 Cada compañero ejecuta la aplicación en su ordenador. Todas las instalaciones
