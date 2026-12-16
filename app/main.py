@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 
 from app.api.v1.router import router as api_v1_router
 from app.core.config import PROJECT_ROOT, settings
@@ -64,6 +64,11 @@ async def integrity_error_handler(_request: Request, exc: IntegrityError) -> JSO
 @app.exception_handler(SQLAlchemyError)
 async def sqlalchemy_error_handler(_request: Request, exc: SQLAlchemyError) -> JSONResponse:
     logger.exception("Error de base de datos no controlado")
+    if isinstance(exc, DBAPIError) and "08001" in str(exc.orig):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": "Azure SQL se está reactivando. Espera unos segundos y vuelve a intentarlo."},
+        )
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={"detail": "Error interno al acceder a la base de datos."},

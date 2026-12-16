@@ -22,7 +22,10 @@ def motor_azure(url: str, *, echo: bool = False) -> Engine:
 
     # Ambos pools pueden mantener activa una base serverless sin tráfico.
     pyodbc.pooling = False
-    motor = create_engine(url, echo=echo, hide_parameters=True, poolclass=NullPool)
+    motor = create_engine(
+        url, echo=echo, hide_parameters=True, poolclass=NullPool,
+        connect_args={"timeout": 60},
+    )
 
     @event.listens_for(motor, "do_connect")
     def conectar(dialect, _record, args, kwargs):
