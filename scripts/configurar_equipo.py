@@ -48,8 +48,13 @@ def main() -> None:
         with engine.connect() as conn:
             conn.exec_driver_sql("SELECT TOP (1) IdEvento FROM dbo.EVENTOS").first()
             conn.exec_driver_sql("SELECT TOP (1) IDCURSOSUSUARIOS FROM dbo.CURSOSUSUARIOSTAJAMAR").first()
-            if conn.exec_driver_sql("SELECT IS_ROLEMEMBER('campusflow_runtime')").scalar() != 1:
-                raise SystemExit("Tu cuenta necesita el rol campusflow_runtime.")
+            roles = conn.exec_driver_sql(
+                "SELECT IS_ROLEMEMBER('campusflow_runtime'), IS_ROLEMEMBER('db_owner')"
+            ).one()
+            if roles[0] != 1 and roles[1] != 1:
+                raise SystemExit(
+                    "Tu cuenta necesita el rol campusflow_runtime o permisos db_owner."
+                )
     except DBAPIError as exc:
         causa = str(getattr(exc, "orig", exc))
         # La causa no contiene la contraseña; ayuda a distinguir red, login y permisos.
