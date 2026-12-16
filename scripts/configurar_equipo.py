@@ -24,8 +24,8 @@ def main() -> None:
             raise SystemExit("Abre instalar.bat en una ventana interactiva para introducir tus datos.")
         print("Usa tu usuario SQL de CampusFlow, no tu correo de Tajamar.")
         usuario = input("Usuario SQL: ").strip()
-        if not usuario or usuario.casefold() == "adminsql":
-            raise SystemExit("Solicita una cuenta individual al responsable del grupo.")
+        if not usuario:
+            raise SystemExit("Falta el usuario SQL.")
         clave = getpass("Contraseña SQL (no se muestra al escribir): ")
         if not clave:
             raise SystemExit("Falta la contraseña SQL.")
@@ -56,7 +56,7 @@ def main() -> None:
         raise SystemExit(
             "No se pudo acceder a Azure SQL.\n"
             f"Detalle del servidor: {causa}\n"
-            "Comprueba que el usuario sea campusflow_app y que la contraseña sea la compartida."
+            "Comprueba que el usuario sea adminsql o campusflow_app y que la contraseña sea la compartida."
         ) from None
 
     if not archivo.exists():

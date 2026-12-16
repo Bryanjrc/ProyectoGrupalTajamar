@@ -47,7 +47,7 @@ python -m scripts.configurar_equipo
 
 El programa pedirá:
 
-Usuario SQL: campusflow_app
+Usuario SQL: adminsql
 Contraseña SQL: la contraseña compartida por el responsable del proyecto
 
 La contraseña no se muestra mientras se escribe.
@@ -155,7 +155,7 @@ Problemas habituales
 
 Si aparece un error de Azure SQL:
 - Esperar unos segundos; la base gratuita puede estar pausada.
-- Comprobar que se está usando el usuario campusflow_app.
+- Comprobar que se está usando el usuario adminsql.
 - Volver a ejecutar:
 
 python -m scripts.configurar_equipo

@@ -244,18 +244,12 @@ Cada compañero ejecuta la aplicación en su ordenador. Todas las instalaciones
 apuntan a la misma base, por lo que los cambios se ven al volver a cargar la
 página. No hace falta Tailscale ni mantener encendido el ordenador de otro alumno.
 
-1. El responsable verifica que el firewall permite la conexión y crea una cuenta
-   individual por compañero en `AZURETAJAMAR`. Desde SSMS, conectado como administrador,
-   sustituye ambos ejemplos por un nombre único y una clave aleatoria diferente por persona:
+1. El responsable verifica que el firewall permite la conexión. Para la práctica
+   podéis usar la cuenta compartida `adminsql` y su contraseña, entregándolas
+   únicamente a los miembros del grupo. No las subáis a GitHub.
 
-   ```sql
-   CREATE USER [nombre_companero] WITH PASSWORD = 'SUSTITUIR_POR_CLAVE_UNICA', DEFAULT_SCHEMA = dbo;
-   ALTER ROLE [campusflow_runtime] ADD MEMBER [nombre_companero];
-   ```
-
-   Entrega los datos en privado. Este rol permite consultar y modificar datos
-   directamente en SQL, por lo que se reserva a los desarrolladores del grupo.
-   Los usuarios que solo usan la web no necesitan credenciales SQL.
+   La cuenta tiene permisos administrativos, así que cualquiera que la use puede
+   modificar o borrar datos de Azure SQL.
    En Windows puedes seguir el instalador del principio en vez de los pasos manuales.
 2. Clona el proyecto e instala Python, ODBC Driver 18 y las dependencias de la
    sección «Puesta en marcha rápida». Copia `.env.example` a `.env` y genera
