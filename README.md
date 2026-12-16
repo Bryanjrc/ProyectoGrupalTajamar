@@ -5,6 +5,21 @@ CampusFlow**: calendario académico (conferencias y hackathons) y movilidad
 compartida (trayectos recurrentes o asociados a eventos), con autenticación
 delegada en la API externa de Tajamar y base de datos relacional 3FN.
 
+## Instalar en el equipo de un compañero (Windows)
+
+1. Instala [Python 3.14](https://www.python.org/downloads/windows/) con **Add Python to PATH**,
+   [Node.js 24 LTS](https://nodejs.org/es/download) (24.15 o posterior) y
+   [Microsoft ODBC Driver 18 para SQL Server](https://learn.microsoft.com/es-es/sql/connect/odbc/download-odbc-driver-for-sql-server).
+2. [Descarga el ZIP del proyecto](https://github.com/Bryanjrc/ProyectoGrupalTajamar/archive/refs/heads/main.zip)
+   y extráelo en una carpeta. También puedes usar `git clone`.
+3. Abre **`instalar.bat`**. Introduce el usuario y contraseña de Azure SQL que
+   te haya entregado el responsable. Se genera un `.env` privado en tu equipo.
+4. Abre **`iniciar.bat`** y entra en **http://127.0.0.1:8000** con tu cuenta de
+   Tajamar. Mantén la ventana abierta. Los días siguientes solo repite este paso.
+
+No necesitas instalar SQL Server, SSMS o Tailscale. Si actualizas con `git pull`,
+vuelve a ejecutar `instalar.bat` para recompilar la web conservando la configuración.
+
 ## Características
 
 - **FastAPI + Pydantic v2 + SQLAlchemy 2.0** con separación por capas
@@ -229,9 +244,19 @@ Cada compañero ejecuta la aplicación en su ordenador. Todas las instalaciones
 apuntan a la misma base, por lo que los cambios se ven al volver a cargar la
 página. No hace falta Tailscale ni mantener encendido el ordenador de otro alumno.
 
-1. El responsable de Azure permite la IP pública actual del compañero en el
-   firewall del servidor y le proporciona por privado un usuario individual
-   de la base con el rol `campusflow_runtime`. Si cambia la IP, actualiza la regla.
+1. El responsable verifica que el firewall permite la conexión y crea una cuenta
+   individual por compañero en `AZURETAJAMAR`. Desde SSMS, conectado como administrador,
+   sustituye ambos ejemplos por un nombre único y una clave aleatoria diferente por persona:
+
+   ```sql
+   CREATE USER [nombre_companero] WITH PASSWORD = 'SUSTITUIR_POR_CLAVE_UNICA', DEFAULT_SCHEMA = dbo;
+   ALTER ROLE [campusflow_runtime] ADD MEMBER [nombre_companero];
+   ```
+
+   Entrega los datos en privado. Este rol permite consultar y modificar datos
+   directamente en SQL, por lo que se reserva a los desarrolladores del grupo.
+   Los usuarios que solo usan la web no necesitan credenciales SQL.
+   En Windows puedes seguir el instalador del principio en vez de los pasos manuales.
 2. Clona el proyecto e instala Python, ODBC Driver 18 y las dependencias de la
    sección «Puesta en marcha rápida». Copia `.env.example` a `.env` y genera
    un `JWT_SECRET` propio. Para la base compartida sustituye estos valores:
