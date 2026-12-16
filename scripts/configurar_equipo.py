@@ -50,8 +50,14 @@ def main() -> None:
             conn.exec_driver_sql("SELECT TOP (1) IDCURSOSUSUARIOS FROM dbo.CURSOSUSUARIOSTAJAMAR").first()
             if conn.exec_driver_sql("SELECT IS_ROLEMEMBER('campusflow_runtime')").scalar() != 1:
                 raise SystemExit("Tu cuenta necesita el rol campusflow_runtime.")
-    except DBAPIError:
-        raise SystemExit("No se pudo acceder a Azure SQL. Comprueba tu conexión, cuenta y permisos.") from None
+    except DBAPIError as exc:
+        causa = str(getattr(exc, "orig", exc))
+        # La causa no contiene la contraseña; ayuda a distinguir red, login y permisos.
+        raise SystemExit(
+            "No se pudo acceder a Azure SQL.\n"
+            f"Detalle del servidor: {causa}\n"
+            "Comprueba que el usuario sea campusflow_app y que la contraseña sea la compartida."
+        ) from None
 
     if not archivo.exists():
         with archivo.open("x", encoding="utf-8") as salida:
