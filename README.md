@@ -223,6 +223,48 @@ curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
 
 ## Configuración SQL Server
 
+### Trabajar en equipo con Azure SQL
+
+Cada compañero ejecuta la aplicación en su ordenador. Todas las instalaciones
+apuntan a la misma base, por lo que los cambios se ven al volver a cargar la
+página. No hace falta Tailscale ni mantener encendido el ordenador de otro alumno.
+
+1. El responsable de Azure permite la IP pública actual del compañero en el
+   firewall del servidor y le proporciona por privado un usuario individual
+   de la base con el rol `campusflow_runtime`. Si cambia la IP, actualiza la regla.
+2. Clona el proyecto e instala Python, ODBC Driver 18 y las dependencias de la
+   sección «Puesta en marcha rápida». Copia `.env.example` a `.env` y genera
+   un `JWT_SECRET` propio. Para la base compartida sustituye estos valores:
+
+   ```dotenv
+   DB_URL=mssql+pyodbc://USUARIO:CLAVE@SERVIDOR.database.windows.net:1433/AZURETAJAMAR?driver=ODBC+Driver+18+for+SQL+Server&Encrypt=yes&TrustServerCertificate=no
+   AUTO_CREATE_TABLES=false
+   SEED_CATALOGOS=false
+   EXTERNAL_SYNC_ENABLED=false
+   ```
+
+   Codifica los caracteres especiales del usuario y la clave para URL.
+   No compartas `.env`, claves de administrador ni claves JWT. La cuenta de
+   ejecución usa las matrículas existentes. Para sincronizar el catálogo, el
+   responsable ejecuta `scripts/sync_external_users.py` por separado con una
+   conexión con permisos de mantenimiento y las credenciales de sincronización.
+3. Compila Angular con `npm ci` y `npm run build` en `frontend`. Desde la raíz
+   ejecuta `.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+   Abre http://127.0.0.1:8000 e inicia sesión con tu cuenta de Tajamar.
+
+En una base compartida **no ejecutes** los scripts de creación, copia, datos
+demo o pruebas. Al reanudarse Azure SQL el primer acceso puede tardar un minuto.
+Cierra las sesiones de SSMS cuando no las uses para facilitar la pausa automática.
+
+#### Solo para la primera copia en una base sin CampusFlow
+
+Con la aplicación detenida, `DB_URL` apunta al origen local y `AZURE_DB_URL`
+se define temporalmente en el entorno con la conexión de destino y permisos DDL.
+`python -m scripts.copiar_azure --base AZURETAJAMAR` ensaya la copia y la revierte.
+Añade `--aplicar` para confirmarla tras comparar las filas. El script rechaza
+destinos con objetos de CampusFlow existentes. La copia no sincroniza cambios
+posteriores. El rol de ejecución y sus usuarios se administran por separado.
+
 ### Migrar desde el esquema anterior de CampusFlow
 
 Detén la API, verifica que `DB_URL` apunta a la base indicada y crea una copia
