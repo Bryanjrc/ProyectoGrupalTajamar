@@ -1,0 +1,173 @@
+INSTALACIÓN DE TAJAMAR CAMPUSFLOW SIN ARCHIVOS .BAT
+====================================================
+
+Requisitos previos:
+- Git
+- Python 3.14
+- Node.js 24 LTS
+- Microsoft ODBC Driver 18 para SQL Server
+
+1. Descargar el proyecto
+------------------------
+
+Abrir PowerShell y ejecutar:
+
+git clone https://github.com/Bryanjrc/ProyectoGrupalTajamar.git
+cd ProyectoGrupalTajamar
+
+
+2. Crear el entorno de Python
+-----------------------------
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+Si PowerShell bloquea la activación, ejecutar una sola vez:
+
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+Después volver a ejecutar:
+
+.\.venv\Scripts\Activate.ps1
+
+
+3. Instalar el backend
+----------------------
+
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+
+4. Configurar Azure SQL
+-----------------------
+
+Ejecutar:
+
+python -m scripts.configurar_equipo
+
+El programa pedirá:
+
+Usuario SQL: campusflow_app
+Contraseña SQL: la contraseña compartida por el responsable del proyecto
+
+La contraseña no se muestra mientras se escribe.
+
+Este comando comprueba que:
+- Se puede acceder a la base AZURETAJAMAR.
+- La cuenta tiene el rol campusflow_runtime.
+- Existen las tablas necesarias.
+
+También crea el archivo local .env.
+
+NO subir nunca el archivo .env a GitHub.
+
+
+5. Instalar y preparar Angular
+------------------------------
+
+Abrir otra ventana de PowerShell y volver a entrar en el proyecto:
+
+cd ProyectoGrupalTajamar
+cd frontend
+npm ci
+npm run build
+
+
+6. Arrancar el backend
+----------------------
+
+En la primera ventana de PowerShell:
+
+cd ProyectoGrupalTajamar
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+Dejar esta ventana abierta.
+
+
+7. Abrir la aplicación
+----------------------
+
+Abrir el navegador en:
+
+http://127.0.0.1:8000
+
+La aplicación utiliza:
+- Frontend Angular compilado.
+- Backend FastAPI.
+- Base de datos compartida AZURETAJAMAR.
+- Autenticación real de Tajamar.
+
+
+8. Arrancar Angular en modo desarrollo (opcional)
+-------------------------------------------------
+
+Si se quiere trabajar modificando el frontend:
+
+cd ProyectoGrupalTajamar\frontend
+npm start
+
+Abrir:
+
+http://localhost:4200
+
+En este modo el backend debe seguir funcionando en la otra ventana.
+
+
+9. Detener la aplicación
+------------------------
+
+En cada ventana donde haya un servidor ejecutándose, pulsar:
+
+Ctrl + C
+
+
+10. Volver a iniciar otro día
+-----------------------------
+
+Ventana 1:
+
+cd ProyectoGrupalTajamar
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+Después abrir:
+
+http://127.0.0.1:8000
+
+
+11. Actualizar el proyecto
+--------------------------
+
+Detener los servidores con Ctrl + C y ejecutar:
+
+cd ProyectoGrupalTajamar
+git pull
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cd frontend
+npm ci
+npm run build
+
+
+Problemas habituales
+--------------------
+
+Si aparece un error de Azure SQL:
+- Esperar unos segundos; la base gratuita puede estar pausada.
+- Comprobar que se está usando el usuario campusflow_app.
+- Volver a ejecutar:
+
+python -m scripts.configurar_equipo
+
+Si aparece un error de Python:
+
+.\.venv\Scripts\Activate.ps1
+
+Si la página no carga:
+- Comprobar que el backend está ejecutándose.
+- Comprobar http://127.0.0.1:8000/api/v1/health
+- La respuesta correcta debe ser:
+
+{"status":"ok"}
+
