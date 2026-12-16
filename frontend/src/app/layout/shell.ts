@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../core/auth.service';
+import { FotoPerfilService } from '../core/foto-perfil.service';
 import { iniciales } from '../core/format';
 import { ToastService } from '../core/toast.service';
 import { Icon } from '../shared/icon';
@@ -20,6 +21,7 @@ export class Shell {
   readonly menu = signal<'curso' | 'usuario' | null>(null);
 
   readonly perfil = this.auth.perfil;
+  readonly foto = inject(FotoPerfilService);
   readonly nombreVisible = this.auth.nombreVisible;
   readonly emailVisible = this.auth.emailVisible;
   readonly cursoActivo = this.auth.cursoActivo;

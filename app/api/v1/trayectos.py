@@ -35,8 +35,8 @@ def listar_trayectos(
     fechaDesde: Optional[date] = Query(None, include_in_schema=False),
     fecha_hasta: Optional[date] = Query(None),
     fechaHasta: Optional[date] = Query(None, include_in_schema=False),
-    tipo_trayecto: Optional[Literal["RECURRENTE", "EVENTO"]] = Query(None),
-    tipoTrayecto: Optional[Literal["RECURRENTE", "EVENTO"]] = Query(
+    tipo_trayecto: Optional[Literal["RECURRENTE", "EVENTO", "OTROS"]] = Query(None),
+    tipoTrayecto: Optional[Literal["RECURRENTE", "EVENTO", "OTROS"]] = Query(
         None, include_in_schema=False
     ),
     id_evento: Optional[int] = Query(None, gt=0),

@@ -1,5 +1,5 @@
 export type TipoEvento = 'CONFERENCIA' | 'HACKATHON';
-export type TipoTrayecto = 'RECURRENTE' | 'EVENTO';
+export type TipoTrayecto = 'RECURRENTE' | 'EVENTO' | 'OTROS';
 export type Modalidad = 'SOLO_IDA' | 'SOLO_VUELTA' | 'IDA_Y_VUELTA';
 
 export interface CursoUsuario {
@@ -32,6 +32,7 @@ export interface SeleccionarCursoResponse {
 }
 
 export interface AlumnoPerfil {
+  imagen?: string | null;
   id_alumno: number;
   nombre: string;
   apellidos: string;

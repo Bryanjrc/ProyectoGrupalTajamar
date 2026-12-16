@@ -15,8 +15,8 @@ def _evento_hackathon():
         "descripcion": "Evento de integración",
         "tipo_evento": "HACKATHON",
         "id_etiqueta": 2,
-        "fecha_inicio": "2026-12-21T09:00:00",
-        "fecha_fin": "2026-12-22T18:00:00",
+        "fecha_inicio": "2099-12-21T09:00:00",
+        "fecha_fin": "2099-12-22T18:00:00",
         "ubicacion": "Tajamar",
     }
 
@@ -37,7 +37,7 @@ def _trayecto(plazas=2):
             "longitud": "-3.703800",
             "place_id_externo": "sol",
         },
-        "fecha_hora_salida": "2026-12-20T08:00:00",
+        "fecha_hora_salida": "08:00",
         "dias_recurrencia": [1, 3, 5],
         "plazas_totales": plazas,
         "divide_gastos": True,

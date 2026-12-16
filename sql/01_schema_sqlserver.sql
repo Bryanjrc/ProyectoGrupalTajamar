@@ -163,8 +163,10 @@ CREATE TABLE dbo.TRAYECTOS (
     Modalidad                   NVARCHAR(20) NOT NULL,
     IdUbicacionOrigen           INT NOT NULL,
     IdUbicacionDestino          INT NOT NULL,
-    FechaHoraSalida             DATETIME2 NOT NULL,
+    FechaHoraSalida             DATETIME2 NULL,
     FechaHoraRegreso            DATETIME2 NULL,
+    HoraSalida                  TIME NULL,
+    HoraRegreso                 TIME NULL,
     PlazasTotales               INT NOT NULL,
     DivideGastos                BIT NOT NULL CONSTRAINT DF_Trayectos_DivideGastos DEFAULT (0),
     DescripcionReglas           NVARCHAR(MAX) NULL,
@@ -174,13 +176,17 @@ CREATE TABLE dbo.TRAYECTOS (
     CONSTRAINT FK_Trayectos_Evento FOREIGN KEY (IdEvento) REFERENCES dbo.EVENTOS (IdEvento),
     CONSTRAINT FK_Trayectos_Origen FOREIGN KEY (IdUbicacionOrigen) REFERENCES dbo.UBICACIONES (IdUbicacion),
     CONSTRAINT FK_Trayectos_Destino FOREIGN KEY (IdUbicacionDestino) REFERENCES dbo.UBICACIONES (IdUbicacion),
-    CONSTRAINT CK_Trayectos_Tipo CHECK (TipoTrayecto IN ('RECURRENTE', 'EVENTO')),
+    CONSTRAINT CK_Trayectos_Tipo CHECK (TipoTrayecto IN ('RECURRENTE', 'EVENTO', 'OTROS')),
     CONSTRAINT CK_Trayectos_Modalidad CHECK (Modalidad IN ('SOLO_IDA', 'SOLO_VUELTA', 'IDA_Y_VUELTA')),
     CONSTRAINT CK_Trayectos_Estado CHECK (EstadoAdministrativo IN ('ACTIVO', 'CANCELADO', 'FINALIZADO')),
     CONSTRAINT CK_Trayectos_Plazas CHECK (PlazasTotales > 0),
-    CONSTRAINT CK_Trayectos_Evento CHECK ((TipoTrayecto='EVENTO' AND IdEvento IS NOT NULL) OR (TipoTrayecto='RECURRENTE' AND IdEvento IS NULL)),
-    CONSTRAINT CK_Trayectos_Regreso CHECK (Modalidad <> 'IDA_Y_VUELTA' OR FechaHoraRegreso IS NOT NULL),
-    CONSTRAINT CK_Trayectos_Fechas CHECK (FechaHoraRegreso IS NULL OR FechaHoraRegreso > FechaHoraSalida)
+    CONSTRAINT CK_Trayectos_Evento CHECK ((TipoTrayecto='EVENTO' AND IdEvento IS NOT NULL) OR (TipoTrayecto<>'EVENTO' AND IdEvento IS NULL)),
+    CONSTRAINT CK_Trayectos_Regreso CHECK (Modalidad <> 'IDA_Y_VUELTA' OR FechaHoraRegreso IS NOT NULL OR HoraRegreso IS NOT NULL),
+    CONSTRAINT CK_Trayectos_Fechas CHECK (
+        (TipoTrayecto='RECURRENTE' AND HoraSalida IS NOT NULL AND FechaHoraSalida IS NULL
+         AND FechaHoraRegreso IS NULL AND (HoraRegreso IS NULL OR HoraRegreso <> HoraSalida))
+        OR (TipoTrayecto<>'RECURRENTE' AND HoraSalida IS NULL AND HoraRegreso IS NULL
+            AND FechaHoraSalida IS NOT NULL AND (FechaHoraRegreso IS NULL OR FechaHoraRegreso > FechaHoraSalida)))
 );
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_Trayectos_Estado')
     CREATE INDEX IX_Trayectos_Estado ON dbo.TRAYECTOS (EstadoAdministrativo);
@@ -212,9 +218,9 @@ CREATE TABLE dbo.PASAJEROS_TRAYECTO (
     CONSTRAINT FK_Pasajeros_CursoTajamar FOREIGN KEY (PasajeroIdCursosUsuarios) REFERENCES dbo.CURSOSUSUARIOSTAJAMAR (IDCURSOSUSUARIOS),
     CONSTRAINT CK_Pasajeros_Estado CHECK (EstadoParticipacion IN ('UNIDO', 'SALIO'))
 );
-IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Pasajero_Un_Trayecto_Activo')
-    CREATE UNIQUE INDEX UX_Pasajero_Un_Trayecto_Activo
-        ON dbo.PASAJEROS_TRAYECTO (PasajeroIdCursosUsuarios)
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_Pasajero_Trayecto_Unido')
+    CREATE UNIQUE INDEX UX_Pasajero_Trayecto_Unido
+        ON dbo.PASAJEROS_TRAYECTO (PasajeroIdCursosUsuarios, IdTrayecto)
         WHERE EstadoParticipacion = 'UNIDO';
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PasajerosTrayecto_Trayecto')
     CREATE INDEX IX_PasajerosTrayecto_Trayecto ON dbo.PASAJEROS_TRAYECTO (IdTrayecto);

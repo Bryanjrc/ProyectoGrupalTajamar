@@ -37,7 +37,7 @@ def _payload(**overrides):
         "modalidad": "SOLO_IDA",
         "origen": TAJAMAR,
         "destino": SOL,
-        "fecha_hora_salida": "2026-12-20T08:00:00",
+        "fecha_hora_salida": "08:00",
         "dias_recurrencia": [1, 3, 5],
         "plazas_totales": 2,
         "divide_gastos": True,
@@ -68,15 +68,15 @@ def test_validaciones_creacion_y_trayecto_recurrente(client, usuario):
 
     invalidos = [
         _payload(tipo_trayecto="EVENTO", id_evento=None),  # falta id_evento
-        _payload(dias_recurrencia=[]),  # recurrente sin días
+        _payload(tipo_trayecto="OTROS", id_evento=1, dias_recurrencia=[]),
         _payload(dias_recurrencia=[0, 1]),
         _payload(dias_recurrencia=[1, 8]),
         _payload(dias_recurrencia=[1, 1]),
         _payload(modalidad="IDA_Y_VUELTA", fecha_hora_regreso=None),
         _payload(
             modalidad="IDA_Y_VUELTA",
-            fecha_hora_salida="2026-12-20T08:00:00",
-            fecha_hora_regreso="2026-12-20T07:00:00",
+            fecha_hora_salida="2099-12-20T08:00:00",
+            fecha_hora_regreso="2099-12-20T07:00:00",
         ),
         _payload(tipo_trayecto="EVENTO", id_evento=99999, dias_recurrencia=[]),
     ]
@@ -120,7 +120,7 @@ def test_listado_publico_privacidad_y_filtros(client, usuario, db_session):
         luis["headers"],
         origen={**TAJAMAR, "direccion_texto": "Tajamar (puerta principal)", "place_id_externo": None},
         destino={**SOL, "direccion_texto": "Sol (km 0)", "place_id_externo": None},
-        fecha_hora_salida="2026-12-21T09:00:00",
+        fecha_hora_salida="09:00",
         dias_recurrencia=[2, 4],
         plazas_totales=3,
         divide_gastos=False,
@@ -135,7 +135,7 @@ def test_listado_publico_privacidad_y_filtros(client, usuario, db_session):
         luis["headers"],
         origen=NUEVA_UBICACION,
         destino=ATOCHA,
-        fecha_hora_salida="2026-12-22T09:00:00",
+        fecha_hora_salida="09:00",
     ).json()
     assert tercero["origen"]["id_ubicacion"] not in (
         primero["origen"]["id_ubicacion"],
@@ -188,8 +188,10 @@ def test_listado_publico_privacidad_y_filtros(client, usuario, db_session):
         primero["id_trayecto"],
         tercero["id_trayecto"],
     }
-    assert listar(fecha="2026-12-21") == {segundo["id_trayecto"]}
+    # Lunes: solo se filtra por los días habituales de cada rutina.
+    assert listar(fecha="2026-12-21") == {primero["id_trayecto"], tercero["id_trayecto"]}
     assert listar(fecha_desde="2026-12-21", fecha_hasta="2026-12-22") == {
+        primero["id_trayecto"],
         segundo["id_trayecto"],
         tercero["id_trayecto"],
     }
@@ -213,8 +215,8 @@ def test_trayecto_asociado_a_evento(client, usuario):
             "descripcion": "Evento de prueba",
             "tipo_evento": "HACKATHON",
             "id_etiqueta": 2,
-            "fecha_inicio": "2026-12-21T09:00:00",
-            "fecha_fin": "2026-12-22T18:00:00",
+            "fecha_inicio": "2099-12-21T09:00:00",
+            "fecha_fin": "2099-12-22T18:00:00",
             "ubicacion": "Tajamar",
         },
         headers=organizador["headers"],
@@ -236,8 +238,8 @@ def test_trayecto_asociado_a_evento(client, usuario):
         tipo_trayecto="EVENTO",
         id_evento=evento["id_evento"],
         modalidad="IDA_Y_VUELTA",
-        fecha_hora_salida="2026-12-21T18:30:00",
-        fecha_hora_regreso="2026-12-21T23:00:00",
+        fecha_hora_salida="2099-12-21T18:30:00",
+        fecha_hora_regreso="2099-12-21T23:00:00",
         dias_recurrencia=[],
         plazas_totales=4,
     )
@@ -246,7 +248,7 @@ def test_trayecto_asociado_a_evento(client, usuario):
     assert datos["tipo_trayecto"] == "EVENTO"
     assert datos["id_evento"] == evento["id_evento"]
     assert datos["titulo_evento"] == "Hackathon CampusFlow"
-    assert datos["fecha_hora_regreso"] == "2026-12-21T23:00:00"
+    assert datos["fecha_hora_regreso"] == "2099-12-21T23:00:00"
     assert datos["dias_recurrencia"] == []
 
     filtrados = client.get(
@@ -262,6 +264,28 @@ def test_trayecto_asociado_a_evento(client, usuario):
     ).json()
     assert otro_evento == []
 
+    rutina = _crear(client, conductor["headers"], fecha_hora_salida="08:30", dias_recurrencia=[]).json()
+    assert rutina["fecha_hora_salida"] == "08:30:00"
+    otro = _crear(client, conductor["headers"], tipo_trayecto="OTROS",
+                  fecha_hora_salida="2099-12-25T10:00", dias_recurrencia=[]).json()
+    assert otro["id_evento"] is None
+    for viaje in (rutina, datos, otro):
+        url = f"/api/v1/trayectos/{viaje['id_trayecto']}/unirse"
+        assert client.post(url, headers=externo["headers"]).status_code == 201
+        assert client.post(url, headers=externo["headers"]).status_code == 409
+
+
+def test_limite_dia_de_inicio(client, usuario):
+    from datetime import date, timedelta
+    from tests.test_eventos import _crear_evento
+
+    headers = usuario("hoy@tajamar365.com")["headers"]
+    for dia, estado in [(date.today() - timedelta(days=1), 400), (date.today(), 201)]:
+        inicio = f"{dia}T00:00"
+        assert _crear_evento(client, headers, fecha_inicio=inicio, fecha_fin=f"{dia}T12:00").status_code == estado
+        assert _crear(client, headers, tipo_trayecto="OTROS", fecha_hora_salida=inicio,
+                      dias_recurrencia=[]).status_code == estado
+
 
 def test_unirse_salir_plazas_y_cancelacion_cascada(client, usuario, db_session):
     conductor = usuario("conductor@tajamar365.com", nombre="Carlos", apellidos="Conductor")
@@ -274,7 +298,7 @@ def test_unirse_salir_plazas_y_cancelacion_cascada(client, usuario, db_session):
     t2 = _crear(
         client,
         conductor["headers"],
-        fecha_hora_salida="2026-12-23T08:00:00",
+        fecha_hora_salida="08:00",
         plazas_totales=2,
     ).json()
     id1, id2 = t1["id_trayecto"], t2["id_trayecto"]

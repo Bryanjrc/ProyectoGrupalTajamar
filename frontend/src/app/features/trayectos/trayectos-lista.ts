@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { extraerMensajeError, desdeInputDatetimeLocal, etiquetaCorta, formatFechaHora, diasResumen, nombreCompleto } from '../../core/format';
+import { extraerMensajeError, desdeInputDatetimeLocal, etiquetaCorta, formatFechaHora, diasResumen, nombreCompleto, isoDiaLocal, TIPO_TRAYECTO_LABEL } from '../../core/format';
 import { Evento, TipoTrayecto, Modalidad, TrayectoCreate, TrayectoPublico, TrayectoDetalleMiembro, Ubicacion, UbicacionCreate } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
 import { RouterLink } from '@angular/router';
@@ -44,7 +44,10 @@ export class TrayectosLista {
   readonly eventoId = signal<number | null>(null);
   readonly salida = signal('');
   readonly regreso = signal('');
-  readonly dias = signal<number[]>([1, 2, 3, 4, 5]);
+  readonly dias = signal<number[]>([]);
+  readonly tipoLabel = TIPO_TRAYECTO_LABEL;
+  readonly rutina = computed(() => this.tipo() === 'RECURRENTE');
+  readonly minimo = () => isoDiaLocal(new Date()) + 'T00:00';
   readonly plazas = signal(4);
   readonly divideGastos = signal(false);
   readonly reglas = signal('');
@@ -54,9 +57,10 @@ export class TrayectosLista {
   readonly diasResumen = diasResumen;
   readonly nombreCompleto = nombreCompleto;
   readonly seleccionado = signal<number | null>(null);
-  readonly activo = computed(() => this.mios().find(t => t.usuario_unido && !t.es_conductor && t.estado_administrativo === 'ACTIVO'));
+  readonly activo = computed(() => this.mios().find(t => t.tipo_trayecto === 'RECURRENTE' && t.usuario_unido && !t.es_conductor && t.estado_administrativo === 'ACTIVO'));
   readonly tipos = [
     { id: '', texto: 'Disponibles' }, { id: 'RECURRENTE', texto: 'Recurrentes' }, { id: 'EVENTO', texto: 'De evento' },
+    { id: 'OTROS', texto: 'Otros' },
   ] as const;
   readonly filtrados = computed(() => {
     const q = this.busqueda().toLowerCase().trim();
@@ -113,18 +117,23 @@ export class TrayectosLista {
     }
   }
 
+  cambiarTipo(tipo: TipoTrayecto): void {
+    if ((tipo === 'RECURRENTE') !== this.rutina()) {
+      this.salida.set('');
+      this.regreso.set('');
+    }
+    this.tipo.set(tipo);
+  }
+
   abrirCrear(): void {
-    const now = new Date();
-    now.setSeconds(0, 0);
-    const iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     this.origen.set(null);
     this.destino.set(null);
     this.tipo.set('RECURRENTE');
     this.modalidad.set('SOLO_IDA');
     this.eventoId.set(null);
-    this.salida.set(iso);
+    this.salida.set('');
     this.regreso.set('');
-    this.dias.set([1, 2, 3, 4, 5]);
+    this.dias.set([]);
     this.plazas.set(4);
     this.divideGastos.set(false);
     this.reglas.set('');
@@ -144,19 +153,20 @@ export class TrayectosLista {
       return;
     }
     if (!this.salida()) {
-      this.toast.error('Indica la fecha y hora de salida');
+      this.toast.error(this.rutina() ? 'Indica la hora habitual' : 'Indica la fecha y hora de salida');
       return;
     }
-    if (this.tipo() === 'RECURRENTE' && this.dias().length === 0) {
-      this.toast.error('Selecciona al menos un día para el trayecto recurrente');
+    if (!this.rutina() && this.salida() < this.minimo()) {
+      this.toast.error('La fecha de salida no puede ser anterior a hoy');
       return;
     }
     if (this.tipo() === 'EVENTO' && !this.eventoId()) {
       this.toast.error('Selecciona el evento asociado');
       return;
     }
-    if (this.modalidad() === 'IDA_Y_VUELTA' && (!this.regreso() || this.regreso() <= this.salida())) {
-      this.toast.error('Indica un regreso posterior a la salida');
+    if (this.modalidad() === 'IDA_Y_VUELTA' &&
+        (!this.regreso() || (this.rutina() ? this.regreso() === this.salida() : this.regreso() <= this.salida()))) {
+      this.toast.error(this.rutina() ? 'Indica una hora de regreso distinta' : 'Indica un regreso posterior a la salida');
       return;
     }
     const payload: TrayectoCreate = {

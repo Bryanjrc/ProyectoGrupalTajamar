@@ -2,7 +2,7 @@
 
 Implementación del backend descrito en la especificación técnica de **Tajamar
 CampusFlow**: calendario académico (conferencias y hackathons) y movilidad
-compartida (trayectos recurrentes o asociados a eventos), con autenticación
+compartida (rutinas, eventos y otros viajes puntuales), con autenticación
 delegada en la API externa de Tajamar y base de datos relacional 3FN.
 
 ## Instalar en el equipo de un compañero (Windows)
@@ -316,11 +316,16 @@ la ocupación a partir de las participaciones actuales.
 
 Dos tablas auxiliares fuera de `dbo` mantienen características de CampusFlow:
 `campusflow.Bajas` conserva las matrículas desactivadas con historial, y
-`campusflow.VinculosCurso` vincula códigos externos y etiquetas sin cambiar la
+`campusflow.VinculosCurso` vincula códigos externos sin cambiar la
 estructura del centro. Si solo se conoce el año académico, `FechasEstimadas=1`
 identifica los límites provisionales del año inicial y final. La sincronización
 con `/api/Cursos` los sustituye al recibir ambas fechas. Las fechas de alta y
 creación retiradas, los colores y las marcas anteriores solo quedan en la copia.
+
+Para actualizar una base anterior a las rutinas sin fecha, ejecuta una sola vez
+[`sql/03_rutinas_y_etiquetas.sql`](sql/03_rutinas_y_etiquetas.sql) antes de arrancar la nueva versión.
+Conserva las horas habituales y mueve los eventos de DAM y General a FullStack.
+La base compartida `AZURETAJAMAR` ya está actualizada.
 
 ### Instalación nueva
 
@@ -403,7 +408,7 @@ siempre se toma del JWT validado.
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
 | `GET` | `/eventos` | Lista activa; filtros `q`, `tipo_evento`, `id_etiqueta`, `fecha_desde`, `fecha_hasta`, `mes=YYYY-MM` |
-| `GET` | `/eventos/etiquetas` | Cursos con matrícula activa del alumno (primero el curso de la sesión), General y Extraescolares |
+| `GET` | `/eventos/etiquetas` | FullStack, IA & Big Data, Multi Cloud y Ciberseguridad |
 | `POST` | `/eventos` | Crea `CONFERENCIA` o `HACKATHON` (201) |
 | `GET` | `/eventos/{id_evento}` | Detalle con reglas de privacidad |
 | `POST` | `/eventos/{id_evento}/inscribirse` | Inscripción directa a conferencia (201) |
@@ -426,7 +431,7 @@ Privacidad de hackathons:
 | `GET` | `/trayectos` | Tablón público con plazas libres (sin pasajeros) |
 | `GET` | `/trayectos/mis-trayectos` | Conductor o pasajero `UNIDO`, con pasajeros |
 | `GET` | `/trayectos/{id_trayecto}` | Detalle público o de miembro según pertenencia |
-| `POST` | `/trayectos` | Publica trayecto `RECURRENTE` o `EVENTO` (201) |
+| `POST` | `/trayectos` | Publica trayecto `RECURRENTE`, `EVENTO` u `OTROS` (201) |
 | `POST` | `/trayectos/{id_trayecto}/unirse` | Unión directa como pasajero (201) |
 | `POST` | `/trayectos/{id_trayecto}/salir` | Abandona y libera plaza |
 | `PATCH` | `/trayectos/{id_trayecto}/cancelar` | Solo conductor; cascada a pasajeros |
@@ -439,14 +444,17 @@ Reglas:
 
 - Listado público: `EstadoAdministrativo = 'ACTIVO'` y
   `PlazasTotales - COUNT(UNIDO) > 0`.
-- Un pasajero solo puede estar `UNIDO` a un trayecto activo a la vez
-  (`409`), garantizado por `UX_Pasajero_Un_Trayecto_Activo`.
+- Un pasajero puede combinar una rutina con viajes puntuales. No puede duplicar
+  su plaza en un mismo trayecto ni apuntarse a dos rutinas a la vez (`409`).
 - No se puede unir el propio conductor (`400`).
 - Sin plazas (`409`).
 - Cancelación del conductor: trayecto `CANCELADO` y todos los pasajeros `UNIDO`
   pasan a `SALIO`, quedando libres para otros trayectos.
-- `EVENTO` exige `id_evento`; `RECURRENTE` exige `dias_recurrencia` (1=Lunes …
-  7=Domingo); `IDA_Y_VUELTA` exige `fecha_hora_regreso`.
+- `RECURRENTE` usa horas sin fecha (`08:30`); `dias_recurrencia` es opcional
+  (1=lunes … 7=domingo). Una vuelta anterior a la salida corresponde al día siguiente.
+- `EVENTO` exige `id_evento`; `OTROS` no admite evento. Ambos usan fecha y hora.
+  Los eventos y viajes puntuales se pueden crear desde hoy. `IDA_Y_VUELTA`
+  exige `fecha_hora_regreso`.
 
 ### Ubicaciones
 

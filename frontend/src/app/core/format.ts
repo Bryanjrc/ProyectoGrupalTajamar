@@ -33,6 +33,7 @@ export const TIPO_EVENTO_LABEL: Record<TipoEvento, string> = {
 
 export const TIPO_TRAYECTO_LABEL: Record<TipoTrayecto, string> = {
   RECURRENTE: 'Recurrente',
+  OTROS: 'Otros',
   EVENTO: 'Evento',
 };
 
@@ -64,6 +65,7 @@ export function formatFechaCorta(iso: string | null | undefined): string {
 }
 
 export function formatHora(iso: string | null | undefined): string {
+  if (iso && /^\d{2}:\d{2}/.test(iso)) return iso.slice(0, 5);
   const d = parseFecha(iso);
   if (!d) return '';
   const hh = String(d.getHours()).padStart(2, '0');
@@ -72,6 +74,7 @@ export function formatHora(iso: string | null | undefined): string {
 }
 
 export function formatFechaHora(iso: string | null | undefined): string {
+  if (iso && /^\d{2}:\d{2}/.test(iso)) return iso.slice(0, 5);
   const d = parseFecha(iso);
   if (!d) return '';
   return `${formatFecha(iso)}, ${formatHora(iso)}`;
@@ -151,12 +154,10 @@ export function nombreCompleto(usuario: { nombre: string; apellidos: string }): 
 }
 
 const COLORES_ETIQUETA: Record<string, string> = {
-  '1º DAM': '#2563eb',
-  '2º DAM': '#7c3aed',
-  '1º ASIR': '#059669',
-  '2º ASIR': '#0d9488',
-  General: '#ea580c',
-  Extraescolares: '#db2777',
+  FullStack: '#2563eb',
+  'IA & Big Data': '#7c3aed',
+  'Multi Cloud': '#059669',
+  Ciberseguridad: '#ea580c',
 };
 
 export function colorEtiqueta(nombre: string): string {

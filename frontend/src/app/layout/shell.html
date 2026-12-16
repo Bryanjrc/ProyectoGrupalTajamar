@@ -1,8 +1,7 @@
 <header (document:keydown.escape)="menu.set(null)" (document:click)="menu.set(null)">
   <div class="navbar">
     <a class="wordmark" routerLink="/eventos">
-      <img src="favicon.svg" width="36" height="36" alt="" />
-      <span>Tajamar<small>CampusFlow</small></span>
+      <img src="AtajarLogo.png" width="110" height="36" alt="Atajar · Inicio" />
     </a>
     <nav aria-label="Navegación principal">
       <a routerLink="/eventos" routerLinkActive="active" ariaCurrentWhenActive="page">
@@ -14,9 +13,13 @@
     </nav>
     <div class="actions">
       <div class="identity">
-      <code>ID {{ auth.idCursoTajamar() }}</code>
       <button class="user" type="button" [attr.aria-label]="nombreVisible()" [attr.aria-expanded]="menu() === 'usuario'"
               (click)="$event.stopPropagation(); alternar('usuario')">
+        @if (foto.url(); as url) {
+          <img class="avatar" [src]="url" alt="" referrerpolicy="no-referrer" (error)="foto.fallida.set(url)" />
+        } @else {
+          <b class="avatar">{{ inicialesUsuario() }}</b>
+        }
         <span>{{ nombreVisible() }}</span>
         <app-icon name="chevron-down" [size]="15" />
       </button>

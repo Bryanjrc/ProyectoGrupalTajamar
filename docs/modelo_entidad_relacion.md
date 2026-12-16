@@ -116,6 +116,9 @@ erDiagram
         int IdUbicacionOrigen FK
         int IdUbicacionDestino FK
         datetime2 FechaHoraSalida
+        datetime2 FechaHoraRegreso
+        time HoraSalida
+        time HoraRegreso
         int PlazasTotales
         bit DivideGastos
         nvarchar EstadoAdministrativo
@@ -149,6 +152,11 @@ erDiagram
 | `TRAYECTOS` – `TRAYECTOS_DIAS_RECURRENCIA` | 1:N | Define los días de un trayecto recurrente. |
 
 ## Reglas importantes
+
+- Los trayectos `RECURRENTE` guardan solo `HoraSalida` y, si procede, `HoraRegreso`.
+  Los de tipo `EVENTO` y `OTROS` usan fecha y hora. Solo `EVENTO` lleva `IdEvento`.
+- Un pasajero puede combinar su rutina con viajes puntuales. El índice único
+  filtrado evita que la misma matrícula ocupe dos plazas en un trayecto.
 
 - `CURSOSUSUARIOSTAJAMAR` es la entidad central: las acciones se vinculan al
   usuario dentro de un curso concreto.

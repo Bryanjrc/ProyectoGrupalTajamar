@@ -6,12 +6,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.ddl import ejecutar_sql
-from app.db.models import Base, Curso, CursoCampus, EtiquetaGrupo, Ubicacion
+from app.db.models import Base, EtiquetaGrupo, Ubicacion
 from app.db.session import SessionLocal, engine
 
 ETIQUETAS_INICIALES = [
-    {"nombre_etiqueta": "General"},
-    {"nombre_etiqueta": "Extraescolares"},
+    {"nombre_etiqueta": "FullStack"},
+    {"nombre_etiqueta": "IA & Big Data"},
+    {"nombre_etiqueta": "Multi Cloud"},
+    {"nombre_etiqueta": "Ciberseguridad"},
 ]
 
 # Coordenadas aproximadas (OpenStreetMap) de puntos habituales en Madrid.
@@ -58,27 +60,6 @@ def crear_tablas() -> None:
         Base.metadata.create_all(bind=engine)
 
 
-def sincronizar_etiquetas_cursos(db: Session) -> None:
-    """Una etiqueta estable por curso, incluso cuando se repite el nombre."""
-    db.flush()
-    nombres = {e.nombre_etiqueta.casefold(): e for e in db.scalars(select(EtiquetaGrupo))}
-    for curso in db.scalars(select(Curso).order_by(Curso.id_curso)):
-        if curso.enlace is None:
-            curso.enlace = CursoCampus(codigo=curso.codigo_curso)
-        etiqueta = curso.enlace.etiqueta
-        nombre = curso.nombre_curso[:100]
-        sufijo = f" ({curso.id_curso})"
-        while nombre.casefold() in nombres and nombres[nombre.casefold()] is not etiqueta:
-            nombre = curso.nombre_curso[:100-len(sufijo)] + sufijo
-            sufijo = "-" + sufijo
-        if etiqueta is None:
-            curso.enlace.etiqueta = etiqueta = EtiquetaGrupo(nombre_etiqueta=nombre)
-        else:
-            etiqueta.nombre_etiqueta = nombre
-        nombres[nombre.casefold()] = etiqueta
-    db.flush()
-
-
 def seed_catalogos(db: Session) -> None:
     """Inserta etiquetas y ubicaciones frecuentes de forma idempotente."""
     existentes = set(db.scalars(select(EtiquetaGrupo.nombre_etiqueta).where(EtiquetaGrupo.id_curso.is_(None))))
@@ -86,7 +67,6 @@ def seed_catalogos(db: Session) -> None:
         if etiqueta["nombre_etiqueta"] not in existentes:
             db.add(EtiquetaGrupo(**etiqueta))
 
-    sincronizar_etiquetas_cursos(db)
     existentes_ubi = set(db.scalars(select(Ubicacion.place_id_externo)).all())
     for ubicacion in UBICACIONES_FRECUENTES:
         if ubicacion["place_id_externo"] not in existentes_ubi:

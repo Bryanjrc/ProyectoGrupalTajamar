@@ -9,13 +9,14 @@ la aplicación usa atributos ORM y constantes de estado, nunca SQL concatenado.
 import re
 import hashlib
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from decimal import Decimal
 from typing import List, Optional
 
 from sqlalchemy import (
     Boolean,
     DateTime as SQLDateTime,
+    Time,
     ForeignKey,
     Index,
     Integer,
@@ -196,6 +197,7 @@ class EstadoMiembro:
 class TipoTrayecto:
     RECURRENTE = "RECURRENTE"
     EVENTO = "EVENTO"
+    OTROS = "OTROS"
 
 
 class Modalidad:
@@ -548,7 +550,9 @@ class Trayecto(Base):
         ForeignKey(f"{Tablas.UBICACIONES}.{ColUbicaciones.ID}"),
         nullable=False,
     )
-    fecha_hora_salida: Mapped[datetime] = mapped_column(ColTrayectos.FECHA_SALIDA, DateTime, nullable=False)
+    hora_salida: Mapped[Optional[time]] = mapped_column("HoraSalida", Time)
+    hora_regreso: Mapped[Optional[time]] = mapped_column("HoraRegreso", Time)
+    fecha_hora_salida: Mapped[Optional[datetime]] = mapped_column(ColTrayectos.FECHA_SALIDA, DateTime)
     fecha_hora_regreso: Mapped[Optional[datetime]] = mapped_column(
         ColTrayectos.FECHA_REGRESO, DateTime, nullable=True
     )
@@ -609,8 +613,9 @@ class PasajeroTrayecto(Base):
     __tablename__ = Tablas.PASAJEROS_TRAYECTO
     __table_args__ = (
         Index(
-            "UX_Pasajero_Un_Trayecto_Activo",
+            "UX_Pasajero_Trayecto_Unido",
             ColPasajerosTrayecto.ID_CURSO_TAJAMAR,
+            ColPasajerosTrayecto.ID_TRAYECTO,
             unique=True,
             mssql_where=text(
                 f"{ColPasajerosTrayecto.ESTADO} = '{EstadoParticipacion.UNIDO}'"

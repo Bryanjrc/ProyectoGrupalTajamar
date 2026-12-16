@@ -17,10 +17,25 @@
 .agenda button { display:grid; gap:6px; text-align:left; padding:16px; overflow-wrap:anywhere; }
 .agenda strong { font:600 16px var(--font-display); }
 .agenda .active { background:var(--surface-2); }
+.filters-toggle { display:none; }
 @media(max-width:640px) {
-  .calendar { grid-template-columns:repeat(7,minmax(85px,1fr)); overflow:auto; }
-  .toolbar .controls { gap:3px; justify-content:space-between; }
-  .toolbar .controls strong { font-size:14px; }
+  .stage { padding:10px; }
+  .page-header,.toolbar { margin-bottom:8px; gap:4px; }
+  .page-header h1 { font-size:19px; }
+  .page-header .btn { font-size:12px; padding:8px; }
+  .page-header__sub,h1 span,.today b,.day button span,
+  .toolbar:not(.expanded) :is(.pill-group,.search) { display:none; }
+  .toolbar { padding:5px; }
+  .toolbar .controls:not(.search) { width:auto; flex:1; flex-wrap:nowrap; }
+  .filters-toggle { display:block; }
+  .toolbar .controls { gap:2px; justify-content:space-between; }
+  .toolbar .controls strong { font-size:clamp(10px,3vw,14px); text-align:center; }
+  .toolbar .segmented button { padding:5px; font-size:11px; }
+  .calendar > strong { padding:6px 0; font-size:11px; }
+  .day { min-width:0; min-height:clamp(44px,8svh,70px); gap:1px; padding:2px; }
+  .day > div { justify-content:center; font-size:12px; min-height:22px; }
+  .day button { text-overflow:ellipsis; white-space:nowrap; overflow:hidden; padding:3px 1px; font-size:10px; }
+  .pill-group,.search { order:1; }
   .pill-group { gap:4px; }
   .toolbar .pill { padding-inline:6px; }
 }

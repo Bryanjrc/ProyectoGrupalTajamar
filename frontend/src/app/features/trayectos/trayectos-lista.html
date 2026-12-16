@@ -3,13 +3,13 @@
     <header class="page-header">
       <div>
         <h1>Trayectos compartidos al campus</h1>
-        <p class="page-header__sub">Unión directa sin reservas. Máximo un trayecto activo por pasajero. Los completos se ocultan del listado público.</p>
+        <p class="page-header__sub">Puedes combinar tu rutina habitual con viajes puntuales para eventos u otros planes.</p>
       </div>
       <button class="btn btn--primary" (click)="abrirCrear()"><app-icon name="plus" [size]="18" /> Publicar trayecto</button>
     </header>
     @if (activo(); as t) {
       <section class="toolbar card status">
-        <strong>Tu trayecto activo: {{ etiquetaCorta(t.origen.direccion_texto) }} → {{ etiquetaCorta(t.destino.direccion_texto) }}</strong>
+        <strong>Tu rutina: {{ etiquetaCorta(t.origen.direccion_texto) }} → {{ etiquetaCorta(t.destino.direccion_texto) }}</strong>
         <button class="btn btn--secondary btn--sm" (click)="tab.set('mios'); seleccionar(t.id_trayecto,panel)">Ver mi trayecto</button>
       </section>
     }
@@ -44,7 +44,7 @@
           @for (t of visibles(); track t.id_trayecto) {
             <button class="ride card" [class.active]="actual()?.id_trayecto===t.id_trayecto" (click)="seleccionar(t.id_trayecto,panel)">
               <span class="controls">
-                <span class="badge" [class.badge--amber]="t.tipo_trayecto==='EVENTO'" [class.badge--teal]="t.tipo_trayecto==='RECURRENTE'">{{ t.tipo_trayecto==='EVENTO' ? 'De evento' : 'Recurrente' }}</span>
+                <span class="badge" [class.badge--amber]="t.tipo_trayecto==='EVENTO'" [class.badge--teal]="t.tipo_trayecto==='RECURRENTE'">{{ tipoLabel[t.tipo_trayecto] }}</span>
                 @if (t.divide_gastos) { <span class="badge">Gastos compartidos</span> }
                 <code>{{ t.plazas_disponibles }}/{{ t.plazas_totales }} libres</code>
               </span>
@@ -67,7 +67,7 @@
   <aside class="inspector" #panel aria-label="Detalle del trayecto">
     @for (t of actual() && !cargando() ? [actual()] : []; track t.id_trayecto) {
       <a class="inspector-link" [routerLink]="['/trayectos',t.id_trayecto]">Abrir trayecto <app-icon name="arrow-right" [size]="16" /></a>
-      <app-trayecto-detalle [inicial]="t" [otroTrayecto]="!!activo() && activo()?.id_trayecto !== t.id_trayecto" (actualizado)="cargarInicial()" />
+      <app-trayecto-detalle [inicial]="t" [otroTrayecto]="t.tipo_trayecto === 'RECURRENTE' && !!activo() && activo()?.id_trayecto !== t.id_trayecto" (actualizado)="cargarInicial()" />
     } @empty { <p class="muted">Selecciona un trayecto para ver su detalle.</p> }
   </aside>
 </div>
@@ -84,8 +84,11 @@
             <div class="field">
               <label>Tipo de trayecto</label>
               <div class="segmented tr-segmented">
-                <button type="button" [class.is-active]="tipo() === 'RECURRENTE'" (click)="tipo.set('RECURRENTE')"><app-icon name="calendar" [size]="14" /> Recurrente</button>
-                <button type="button" [class.is-active]="tipo() === 'EVENTO'" (click)="tipo.set('EVENTO')"><app-icon name="sparkles" [size]="14" /> Evento</button>
+                @for (opcion of tipos.slice(1); track opcion.id) {
+                  @if (opcion.id) {
+                    <button type="button" [class.is-active]="tipo() === opcion.id" (click)="cambiarTipo(opcion.id)">{{ tipoLabel[opcion.id] }}</button>
+                  }
+                }
               </div>
             </div>
 
@@ -110,13 +113,14 @@
 
             <div class="form-grid">
               <div class="field">
-                <label for="tr-salida">Salida</label>
-                <input id="tr-salida" class="input" type="datetime-local" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
+                <label for="tr-salida">{{ rutina() ? 'Hora habitual de salida' : 'Salida' }}</label>
+                <input id="tr-salida" class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : minimo()" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
               </div>
               @if (modalidad() === 'IDA_Y_VUELTA') {
                 <div class="field">
-                  <label for="tr-regreso">Regreso</label>
-                  <input id="tr-regreso" class="input" type="datetime-local" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />
+                  <label for="tr-regreso">{{ rutina() ? 'Hora habitual de regreso' : 'Regreso' }}</label>
+                  <input id="tr-regreso" class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : salida() || minimo()" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />
+                  @if (rutina() && regreso() && regreso() < salida()) { <small>Regreso al día siguiente</small> }
                 </div>
               }
               <div class="field">
@@ -134,7 +138,7 @@
 
             @if (tipo() === 'RECURRENTE') {
               <div class="field">
-                <label>Días recurrentes</label>
+                <label>Días habituales (opcional)</label>
                 <div class="tr-days">
                   @for (d of [1,2,3,4,5,6,7]; track d) {
                     <button type="button" [class.is-active]="dias().includes(d)" (click)="toggleDia(d)">{{ d === 1 ? 'L' : d === 2 ? 'M' : d === 3 ? 'X' : d === 4 ? 'J' : d === 5 ? 'V' : d === 6 ? 'S' : 'D' }}</button>

@@ -43,7 +43,7 @@
         <section class="td-details">
           <div class="td-detail"><span><app-icon name="clock" [size]="16" /></span><div><small>Salida</small><strong>{{ formatFechaHora(t.fecha_hora_salida) }}</strong></div></div>
           @if (t.fecha_hora_regreso) {
-            <div class="td-detail"><span><app-icon name="refresh" [size]="16" /></span><div><small>Regreso</small><strong>{{ formatFechaHora(t.fecha_hora_regreso) }}</strong></div></div>
+            <div class="td-detail"><span><app-icon name="refresh" [size]="16" /></span><div><small>Regreso</small><strong>{{ formatFechaHora(t.fecha_hora_regreso) }}{{ t.tipo_trayecto === 'RECURRENTE' && t.fecha_hora_regreso < t.fecha_hora_salida ? ' (+1 día)' : '' }}</strong></div></div>
           }
           <div class="td-detail"><span><app-icon name="compass" [size]="16" /></span><div><small>Modalidad</small><strong>{{ modalidadLabel(t.modalidad) }}</strong></div></div>
           @if (t.dias_recurrencia.length) {
@@ -97,7 +97,7 @@
             <span class="badge badge--blue">Ya estás unido</span>
             <button type="button" class="btn btn--secondary" [disabled]="actuando()" (click)="salir()"><app-icon name="door" [size]="16" />Salir del trayecto</button>
           } @else if (otroTrayecto()) {
-            <p class="alert alert--warn">Ya tienes un trayecto activo. Sal de él antes de unirte a otro.</p>
+            <p class="alert alert--warn">Ya tienes una rutina. Sal de ella para cambiar a otra.</p>
           } @else if (t.plazas_disponibles > 0) {
             <button type="button" class="btn btn--primary btn--lg" [disabled]="actuando()" (click)="unirse()">
               @if (actuando()) { <span class="spinner"></span> } @else { <app-icon name="check" [size]="17" /> } Unirme al trayecto

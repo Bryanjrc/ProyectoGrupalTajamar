@@ -6,10 +6,9 @@
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'General')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta) VALUES (N'General');
-IF NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = N'Extraescolares')
-    INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta) VALUES (N'Extraescolares');
+INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta)
+SELECT nombre FROM (VALUES (N'FullStack'), (N'IA & Big Data'), (N'Multi Cloud'), (N'Ciberseguridad')) AS areas(nombre)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = nombre);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.UBICACIONES WHERE PlaceIdGoogle = N'tajamar-sede')
     INSERT INTO dbo.UBICACIONES (DireccionTexto, Latitud, Longitud, PlaceIdGoogle)

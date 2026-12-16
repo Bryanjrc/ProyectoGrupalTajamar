@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
-import { AuthService } from '../../core/auth.service';
 import { extraerMensajeError, claveMes, nombreMes, sumarMeses, isoDiaLocal, desdeInputDatetimeLocal } from '../../core/format';
 import { Etiqueta, Evento, EventoCreate, TipoEvento } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
@@ -19,7 +18,6 @@ import { Icon } from '../../shared/icon';
 })
 export class EventosLista {
   private readonly api = inject(ApiService);
-  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   readonly cargando = signal(true);
@@ -28,11 +26,8 @@ export class EventosLista {
   readonly error = signal<string | null>(null);
   readonly eventos = signal<Evento[]>([]);
   readonly etiquetas = signal<Etiqueta[]>([]);
-  readonly etiquetasFiltro = signal<Pick<Etiqueta, 'id_etiqueta' | 'nombre_etiqueta'>[]>([]);
-  readonly misCursos = computed(() => this.etiquetas().filter(e => e.id_curso !== null));
-  readonly comunes = computed(() => this.etiquetas().filter(e => e.id_curso === null));
-
-  readonly vista = signal<'lista' | 'calendario'>(window.innerWidth < 640 ? 'lista' : 'calendario');
+  readonly mostrarFiltros = signal(false);
+  readonly vista = signal<'lista' | 'calendario'>('calendario');
   readonly mes = signal(claveMes(new Date()));
   readonly busqueda = signal('');
   readonly tipoFiltro = signal<TipoEvento | ''>('');
@@ -104,12 +99,6 @@ export class EventosLista {
       ]);
       this.eventos.set(eventos);
       this.etiquetas.set(etiquetas);
-      // El calendario también permite buscar actividades publicadas por otros cursos.
-      const filtros = new Map<number, Pick<Etiqueta, 'id_etiqueta' | 'nombre_etiqueta'>>();
-      for (const e of [...etiquetas, ...eventos]) {
-        filtros.set(e.id_etiqueta, { id_etiqueta: e.id_etiqueta, nombre_etiqueta: e.nombre_etiqueta });
-      }
-      this.etiquetasFiltro.set([...filtros.values()]);
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -122,10 +111,9 @@ export class EventosLista {
   }
 
   abrirCrear(): void {
-    const curso = this.auth.cursoActivo()?.id_curso;
-    const etiqueta = this.misCursos().find(e => e.id_curso === curso) ?? this.comunes()[0];
+    const etiqueta = this.etiquetas()[0];
     if (!etiqueta) {
-      this.toast.error('No se han podido cargar las etiquetas de tus cursos.');
+      this.toast.error('No se han podido cargar las etiquetas.');
       return;
     }
     const ahora = new Date();
@@ -154,6 +142,10 @@ export class EventosLista {
     const f = this.form();
     if (!f.titulo.trim() || !f.fecha_inicio || !f.fecha_fin) {
       this.toast.error('Completa título y fechas del evento');
+      return;
+    }
+    if (f.fecha_inicio.slice(0, 10) < isoDiaLocal(new Date())) {
+      this.toast.error('La fecha de inicio no puede ser anterior a hoy');
       return;
     }
     if (new Date(f.fecha_fin) <= new Date(f.fecha_inicio)) {

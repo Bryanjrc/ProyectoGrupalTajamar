@@ -1,6 +1,6 @@
 """Reglas de negocio de trayectos compartidos y pasajeros."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from typing import List, Optional
 
 from sqlalchemy import func, or_, select
@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.db.models import (
+    CursoUsuarioTajamar,
     EstadoEvento,
     EstadoParticipacion,
     EstadoTrayecto,
@@ -69,8 +70,8 @@ def _trayecto_publico_out(trayecto: Trayecto, plazas: int | None = None) -> Tray
         modalidad=trayecto.modalidad,  # type: ignore[arg-type]
         origen=trayecto.origen,
         destino=trayecto.destino,
-        fecha_hora_salida=trayecto.fecha_hora_salida,
-        fecha_hora_regreso=trayecto.fecha_hora_regreso,
+        fecha_hora_salida=trayecto.hora_salida or trayecto.fecha_hora_salida,
+        fecha_hora_regreso=trayecto.hora_regreso or trayecto.fecha_hora_regreso,
         dias_recurrencia=[d.dia_semana for d in trayecto.dias_recurrencia],
         plazas_totales=trayecto.plazas_totales,
         plazas_disponibles=plazas if plazas is not None else _plazas_disponibles(trayecto),
@@ -165,8 +166,8 @@ def listar_trayectos(
     )
 
     if tipo_trayecto:
-        if tipo_trayecto not in (TipoTrayecto.RECURRENTE, TipoTrayecto.EVENTO):
-            raise BadRequestError("El tipo de trayecto debe ser RECURRENTE o EVENTO.")
+        if tipo_trayecto not in (TipoTrayecto.RECURRENTE, TipoTrayecto.EVENTO, TipoTrayecto.OTROS):
+            raise BadRequestError("Tipo de trayecto desconocido.")
         stmt = stmt.where(Trayecto.tipo_trayecto == tipo_trayecto)
     if id_evento is not None:
         stmt = stmt.where(Trayecto.id_evento == id_evento)
@@ -190,16 +191,22 @@ def listar_trayectos(
     if fecha is not None:
         fecha_desde = fecha
         fecha_hasta = fecha
-    if fecha_desde is not None:
-        stmt = stmt.where(
-            Trayecto.fecha_hora_salida >= datetime.combine(fecha_desde, time.min)
-        )
-    if fecha_hasta is not None:
-        stmt = stmt.where(
-            Trayecto.fecha_hora_salida < datetime.combine(fecha_hasta + timedelta(days=1), time.min)
-        )
+    if fecha_desde or fecha_hasta:
+        puntual = Trayecto.fecha_hora_salida.is_not(None)
+        if fecha_desde:
+            puntual &= Trayecto.fecha_hora_salida >= datetime.combine(fecha_desde, time.min)
+        if fecha_hasta:
+            puntual &= Trayecto.fecha_hora_salida <= datetime.combine(fecha_hasta, time.max)
+        rutina = Trayecto.tipo_trayecto == TipoTrayecto.RECURRENTE
+        if fecha_desde and fecha_hasta:
+            dias = [(fecha_desde.weekday() + i) % 7 + 1
+                    for i in range(min(7, (fecha_hasta - fecha_desde).days + 1))]
+            rutina &= ~Trayecto.dias_recurrencia.any() | Trayecto.dias_recurrencia.any(
+                TrayectoDiaRecurrencia.dia_semana.in_(dias)
+            )
+        stmt = stmt.where(puntual | rutina)
 
-    filas = db.execute(stmt.order_by(Trayecto.fecha_hora_salida, Trayecto.id_trayecto))
+    filas = db.execute(stmt.order_by(Trayecto.fecha_hora_salida, Trayecto.hora_salida, Trayecto.id_trayecto))
     return [_trayecto_publico_out(trayecto, libres) for trayecto, libres in filas]
 
 
@@ -236,38 +243,52 @@ def obtener_trayecto(
     return _trayecto_publico_out(trayecto)
 
 
-def _validar_creacion(datos: TrayectoCreate) -> None:
+def _validar_creacion(datos: TrayectoCreate) -> tuple[datetime | time, datetime | time | None]:
     if datos.tipo_trayecto == TipoTrayecto.EVENTO and datos.id_evento is None:
         raise BadRequestError("Un trayecto de tipo EVENTO requiere id_evento.")
 
+    if datos.tipo_trayecto != TipoTrayecto.EVENTO and datos.id_evento is not None:
+        raise BadRequestError("Solo un trayecto de evento admite un evento asociado.")
+    salida, regreso = datos.fecha_hora_salida, datos.fecha_hora_regreso
+    if isinstance(salida, datetime) and salida.date() < date.today():
+        raise BadRequestError("La fecha de salida no puede ser anterior a hoy.")
     if datos.tipo_trayecto == TipoTrayecto.RECURRENTE:
-        if datos.id_evento is not None:
-            raise BadRequestError("Un trayecto recurrente no puede vincularse a un evento.")
-        if not datos.dias_recurrencia:
-            raise BadRequestError(
-                "Un trayecto RECURRENTE requiere al menos un día de recurrencia."
-            )
+        # Los clientes anteriores enviaban una fecha junto a la hora habitual.
+        if isinstance(salida, datetime) and isinstance(regreso, datetime) and regreso <= salida:
+            raise BadRequestError("La fecha de regreso debe ser posterior a la de salida.")
+        if isinstance(salida, datetime):
+            salida = salida.time()
+        if isinstance(regreso, datetime):
+            regreso = regreso.time()
+        if salida.tzinfo or (regreso and regreso.tzinfo):
+            raise BadRequestError("Indica la hora habitual local sin zona horaria.")
         if any(dia < 1 or dia > 7 for dia in datos.dias_recurrencia):
             raise BadRequestError("Los días de recurrencia deben estar entre 1 (lunes) y 7 (domingo).")
+    else:
+        if datos.dias_recurrencia or isinstance(salida, time) or isinstance(regreso, time):
+            raise BadRequestError("Un trayecto puntual requiere fecha y hora, sin días de rutina.")
+        salida = normalizar_datetime(salida)
+        regreso = normalizar_datetime(regreso)
 
     if len(set(datos.dias_recurrencia)) != len(datos.dias_recurrencia):
         raise BadRequestError("Los días de recurrencia no pueden estar repetidos.")
 
-    salida = normalizar_datetime(datos.fecha_hora_salida)
-    regreso = normalizar_datetime(datos.fecha_hora_regreso)
     if datos.modalidad == Modalidad.IDA_Y_VUELTA and regreso is None:
         raise BadRequestError("La modalidad IDA_Y_VUELTA requiere fecha_hora_regreso.")
-    if regreso is not None and salida is not None and regreso <= salida:
+    if isinstance(salida, time) and regreso == salida:
+        raise BadRequestError("Las horas de salida y regreso deben ser distintas.")
+    if isinstance(salida, datetime) and regreso is not None and regreso <= salida:
         raise BadRequestError("La fecha de regreso debe ser posterior a la de salida.")
 
     if not 1 <= datos.plazas_totales <= 8:
         raise BadRequestError("El número de plazas debe estar entre 1 y 8.")
+    return salida, regreso
 
 
 def crear_trayecto(
     db: Session, sesion: TokenPayload, datos: TrayectoCreate
 ) -> TrayectoDetalleMiembroOut:
-    _validar_creacion(datos)
+    salida, regreso = _validar_creacion(datos)
 
     id_evento = None
     if datos.tipo_trayecto == TipoTrayecto.EVENTO:
@@ -286,8 +307,10 @@ def crear_trayecto(
         modalidad=datos.modalidad,
         id_ubicacion_origen=origen.id_ubicacion,
         id_ubicacion_destino=destino.id_ubicacion,
-        fecha_hora_salida=normalizar_datetime(datos.fecha_hora_salida),
-        fecha_hora_regreso=normalizar_datetime(datos.fecha_hora_regreso),
+        fecha_hora_salida=salida if isinstance(salida, datetime) else None,
+        fecha_hora_regreso=regreso if isinstance(regreso, datetime) else None,
+        hora_salida=salida if isinstance(salida, time) else None,
+        hora_regreso=regreso if isinstance(regreso, time) else None,
         plazas_totales=datos.plazas_totales,
         divide_gastos=datos.divide_gastos,
         descripcion_reglas=datos.descripcion_reglas,
@@ -317,18 +340,28 @@ def unirse_trayecto(
     if trayecto.conductor_id_curso_tajamar == sesion.id_cursos_tajamar:
         raise BadRequestError("No puedes unirte a tu propio trayecto.")
 
-    existente = db.scalar(
-        select(PasajeroTrayecto).where(
-            PasajeroTrayecto.id_curso_tajamar_pasajero == sesion.id_cursos_tajamar,
-            PasajeroTrayecto.estado_participacion == EstadoParticipacion.UNIDO,
+    # Serializar dos solicitudes simultáneas del mismo pasajero en distintas rutas.
+    # En SQLite _bloquear_trayecto ya abrió BEGIN IMMEDIATE.
+    if db.get_bind().dialect.name == "mssql":
+        matricula = select(CursoUsuarioTajamar.id_cursos_tajamar).where(
+            CursoUsuarioTajamar.id_cursos_tajamar == sesion.id_cursos_tajamar
         )
+        db.scalar(bloqueo_actualizacion(matricula, CursoUsuarioTajamar, db))
+    unidos = select(PasajeroTrayecto.id_trayecto).where(
+        PasajeroTrayecto.id_curso_tajamar_pasajero == sesion.id_cursos_tajamar,
+        PasajeroTrayecto.estado_participacion == EstadoParticipacion.UNIDO,
     )
-    if existente is not None:
-        if existente.id_trayecto == id_trayecto:
-            raise ConflictError("Ya estás unido a este trayecto.")
-        raise ConflictError(
-            "Ya estás unido a otro trayecto activo. Sal de ese trayecto antes de unirte a otro."
+    if trayecto.tipo_trayecto == TipoTrayecto.RECURRENTE:
+        unidos = unidos.join(Trayecto, Trayecto.id_trayecto == PasajeroTrayecto.id_trayecto).where(
+            Trayecto.tipo_trayecto == TipoTrayecto.RECURRENTE
         )
+    else:
+        unidos = unidos.where(PasajeroTrayecto.id_trayecto == id_trayecto)
+    existente = db.scalar(unidos)
+    if existente is not None:
+        if existente == id_trayecto:
+            raise ConflictError("Ya estás unido a este trayecto.")
+        raise ConflictError("Ya estás unido a otra rutina. Sal de ella para cambiar de rutina.")
 
     ocupadas = db.scalar(
         select(func.count(PasajeroTrayecto.id_pasajero)).where(
@@ -351,9 +384,7 @@ def unirse_trayecto(
         db.commit()
     except IntegrityError as exc:
         db.rollback()
-        raise ConflictError(
-            "Ya estás unido a otro trayecto activo. Sal de ese trayecto antes de unirte a otro."
-        ) from exc
+        raise ConflictError("No se pudo confirmar la plaza. Actualiza el trayecto.") from exc
 
     return _trayecto_detalle_out(
         _cargar_trayecto(db, id_trayecto), sesion.id_cursos_tajamar

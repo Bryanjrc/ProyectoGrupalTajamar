@@ -9,8 +9,8 @@ def _payload_evento(**overrides):
         "descripcion": "Introducción práctica a la IA generativa",
         "tipo_evento": "CONFERENCIA",
         "id_etiqueta": 1,
-        "fecha_inicio": "2026-03-10T10:00:00",
-        "fecha_fin": "2026-03-10T12:00:00",
+        "fecha_inicio": "2099-03-10T10:00:00",
+        "fecha_fin": "2099-03-10T12:00:00",
         "ubicacion": "Salón de actos",
     }
     payload.update(overrides)
@@ -21,25 +21,19 @@ def _crear_evento(client, headers, **overrides):
     return client.post("/api/v1/eventos", json=_payload_evento(**overrides), headers=headers)
 
 
-def test_etiquetas_por_matricula_y_cambio_de_curso(client, usuario, db_session):
-    from app.db.models import CursoUsuarioTajamar
-
+def test_etiquetas_comunes_al_cambiar_de_curso(client, usuario):
     alumno = usuario("multi@tajamar365.com", cursos=["IA", "CLOUD"])
     otro = usuario("otro@tajamar365.com", cursos=["ASIR"])
     primera, segunda = alumno["asignaciones"]
     url = "/api/v1/eventos/etiquetas"
     etiquetas = client.get(url, headers=segunda["headers"]).json()
-    assert [e["id_curso"] for e in etiquetas] == [
-        segunda["id_curso"], primera["id_curso"], None, None
-    ]
-    assert {e["nombre_etiqueta"] for e in etiquetas[2:]} == {"General", "Extraescolares"}
+    assert {e["nombre_etiqueta"] for e in etiquetas} == {
+        "FullStack", "IA & Big Data", "Multi Cloud", "Ciberseguridad"
+    }
+    assert client.get(url, headers=primera["headers"]).json() == etiquetas
     etiqueta = etiquetas[0]["id_etiqueta"]
     assert _crear_evento(client, primera["headers"], id_etiqueta=etiqueta).status_code == 201
-    assert _crear_evento(client, otro["headers"], id_etiqueta=etiqueta).status_code == 400
-    db_session.get(CursoUsuarioTajamar, segunda["id_cursos_tajamar"]).activo = False
-    db_session.commit()
-    assert _crear_evento(client, primera["headers"], id_etiqueta=etiqueta).status_code == 400
-    assert etiqueta not in [e["id_etiqueta"] for e in client.get(url, headers=primera["headers"]).json()]
+    assert _crear_evento(client, otro["headers"], id_etiqueta=etiqueta).status_code == 201
 
 
 def test_calendario_filtros_y_validaciones(client, usuario):
@@ -51,7 +45,7 @@ def test_calendario_filtros_y_validaciones(client, usuario):
     etiquetas = client.get("/api/v1/eventos/etiquetas", headers=asistente["headers"])
     assert etiquetas.status_code == 200
     nombres = [e["nombre_etiqueta"] for e in etiquetas.json()]
-    assert "Curso 2DAM" in nombres and "General" in nombres
+    assert "FullStack" in nombres and "General" not in nombres
 
     conferencia = _crear_evento(client, organizador["headers"], id_etiqueta=etiquetas.json()[0]["id_etiqueta"])
     assert conferencia.status_code == 201, conferencia.text
@@ -62,14 +56,14 @@ def test_calendario_filtros_y_validaciones(client, usuario):
         descripcion="Construye una app de carpooling",
         tipo_evento="HACKATHON",
         id_etiqueta=2,
-        fecha_inicio="2026-04-15T09:00:00",
-        fecha_fin="2026-04-17T18:00:00",
+        fecha_inicio="2099-04-15T09:00:00",
+        fecha_fin="2099-04-17T18:00:00",
     )
     assert hackathon.status_code == 201, hackathon.text
 
     datos = conferencia.json()
     assert datos["tipo_evento"] == "CONFERENCIA"
-    assert datos["nombre_etiqueta"] == "Curso 2DAM"
+    assert datos["nombre_etiqueta"] == "FullStack"
     assert datos["estado"] == "PROGRAMADO"
     assert datos["total_asistentes"] == 0
     assert datos["usuario_inscrito"] is False
@@ -103,13 +97,13 @@ def test_calendario_filtros_y_validaciones(client, usuario):
     assert [e["id_etiqueta"] for e in por_etiqueta] == [2]
 
     por_mes = client.get(
-        "/api/v1/eventos", params={"mes": "2026-03"}, headers=asistente["headers"]
+        "/api/v1/eventos", params={"mes": "2099-03"}, headers=asistente["headers"]
     ).json()
     assert [e["titulo"] for e in por_mes] == ["Charla de Inteligencia Artificial"]
 
     por_rango = client.get(
         "/api/v1/eventos",
-        params={"fecha_desde": "2026-04-01", "fecha_hasta": "2026-04-30"},
+        params={"fecha_desde": "2099-04-01", "fecha_hasta": "2099-04-30"},
         headers=asistente["headers"],
     ).json()
     assert [e["titulo"] for e in por_rango] == ["Hackathon de Movilidad"]
@@ -119,8 +113,8 @@ def test_calendario_filtros_y_validaciones(client, usuario):
         _crear_evento(
             client,
             organizador["headers"],
-            fecha_inicio="2026-05-10T12:00:00",
-            fecha_fin="2026-05-10T10:00:00",
+            fecha_inicio="2099-05-10T12:00:00",
+            fecha_fin="2099-05-10T10:00:00",
         ).status_code
         == 400
     )
@@ -145,8 +139,8 @@ def test_conferencia_inscripcion_y_cancelacion(client, usuario):
         client,
         organizador["headers"],
         tipo_evento="HACKATHON",
-        fecha_inicio="2026-04-01T09:00:00",
-        fecha_fin="2026-04-01T18:00:00",
+        fecha_inicio="2099-04-01T09:00:00",
+        fecha_fin="2099-04-01T18:00:00",
     ).json()
 
     inscripcion = client.post(
@@ -229,8 +223,8 @@ def test_hackathon_privacidad_grupos_y_salida(client, usuario):
         client,
         organizador["headers"],
         tipo_evento="HACKATHON",
-        fecha_inicio="2026-04-15T09:00:00",
-        fecha_fin="2026-04-16T18:00:00",
+        fecha_inicio="2099-04-15T09:00:00",
+        fecha_fin="2099-04-16T18:00:00",
     ).json()
     id_evento = hackathon["id_evento"]
 
@@ -358,8 +352,8 @@ def test_no_pertenecer_a_dos_grupos_y_tipo_evento(client, usuario):
         client,
         organizador["headers"],
         tipo_evento="HACKATHON",
-        fecha_inicio="2026-04-15T09:00:00",
-        fecha_fin="2026-04-16T18:00:00",
+        fecha_inicio="2099-04-15T09:00:00",
+        fecha_fin="2099-04-16T18:00:00",
     ).json()
     conferencia = _crear_evento(client, organizador["headers"]).json()
     id_evento = hackathon["id_evento"]

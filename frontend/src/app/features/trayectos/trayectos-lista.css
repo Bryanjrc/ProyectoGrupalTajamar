@@ -43,6 +43,8 @@
 }
 
 .tr-segmented button {
+  padding-inline: 5px;
+  font-size: 12px;
   flex: 1;
   justify-content: center;
 }

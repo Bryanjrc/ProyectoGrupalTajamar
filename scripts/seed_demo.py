@@ -40,7 +40,7 @@ from app.db.models import (  # noqa: E402
     Ubicacion,
     ahora_bd,
 )
-from app.db.seed import crear_tablas, seed_catalogos, sincronizar_etiquetas_cursos  # noqa: E402
+from app.db.seed import crear_tablas, seed_catalogos  # noqa: E402
 from app.db.session import SessionLocal  # noqa: E402
 
 ROLES = ["ALUMNO", "PROFESOR", "ADMINISTRACION"]
@@ -143,13 +143,12 @@ def main() -> None:
         pasajero = asignaciones["pasajero.demo@tajamar365.com"]
         otro = asignaciones["otro.demo@tajamar365.com"]
 
-        sincronizar_etiquetas_cursos(db)
         db.flush()
-        etiqueta_general = db.scalar(
-            select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "General")
+        etiqueta_ciber = db.scalar(
+            select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Ciberseguridad")
         )
-        etiqueta_2dam = db.scalar(
-            select(EtiquetaGrupo).where(EtiquetaGrupo.id_curso == cursos["2DAM"].id_curso)
+        etiqueta_fullstack = db.scalar(
+            select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "FullStack")
         )
 
         # Conferencia de ejemplo
@@ -162,7 +161,7 @@ def main() -> None:
                 titulo="Charla de ciberseguridad",
                 descripcion="Sesión práctica sobre seguridad ofensiva y defensiva.",
                 tipo_evento=TipoEvento.CONFERENCIA,
-                id_etiqueta=etiqueta_general.id_etiqueta,
+                id_etiqueta=etiqueta_ciber.id_etiqueta,
                 fecha_inicio=inicio,
                 fecha_fin=inicio + timedelta(hours=2),
                 ubicacion="Salón de actos Tajamar",
@@ -189,7 +188,7 @@ def main() -> None:
                 titulo="Hackathon CampusFlow",
                 descripcion="48 horas para construir la mejor solución de movilidad.",
                 tipo_evento=TipoEvento.HACKATHON,
-                id_etiqueta=etiqueta_2dam.id_etiqueta,
+                id_etiqueta=etiqueta_fullstack.id_etiqueta,
                 fecha_inicio=inicio,
                 fecha_fin=inicio + timedelta(days=2),
                 ubicacion="Aula 2.4 Tajamar",
@@ -245,14 +244,13 @@ def main() -> None:
                 db.add(destino)
                 db.flush()
 
-            salida = datetime.combine(date.today() + timedelta(days=1), time(8, 0))
             trayecto = Trayecto(
                 conductor_id_curso_tajamar=conductor.id_cursos_tajamar,
                 tipo_trayecto="RECURRENTE",
                 modalidad="SOLO_IDA",
                 id_ubicacion_origen=origen.id_ubicacion,
                 id_ubicacion_destino=destino.id_ubicacion,
-                fecha_hora_salida=salida,
+                hora_salida=time(8, 0),
                 plazas_totales=3,
                 divide_gastos=True,
                 descripcion_reglas="Salida puntual desde la puerta principal. Sin maletas grandes.",

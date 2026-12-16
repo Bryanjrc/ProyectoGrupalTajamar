@@ -2,12 +2,13 @@
   <div class="stage">
     <header class="page-header">
       <div>
-        <h1>Calendario académico y eventos</h1>
+        <h1>Calendario<span> académico y eventos</span></h1>
         <p class="page-header__sub">Conferencias con asistencia pública y hackathons con grupos de hasta 4 alumnos.</p>
       </div>
       <button class="btn btn--primary" (click)="abrirCrear()" [disabled]="cargando()"><app-icon name="plus" [size]="18" /> Crear evento</button>
     </header>
-    <section class="toolbar card">
+    <section class="toolbar card" [class.expanded]="mostrarFiltros()">
+      <button class="filters-toggle pill" [attr.aria-expanded]="mostrarFiltros()" (click)="mostrarFiltros.set(!mostrarFiltros())">Filtros{{ busqueda() || etiquetaFiltro() || tipoFiltro() ? ' •' : '' }}</button>
       <div class="pill-group" role="group" aria-label="Tipo de evento">
         @for (tipo of tipos; track tipo.id) {
           <button class="pill" [class.is-active]="tipoFiltro()===tipo.id" [attr.aria-pressed]="tipoFiltro()===tipo.id" (click)="tipoFiltro.set(tipo.id)">{{ tipo.texto }} ({{ contar(tipo.id) }})</button>
@@ -31,7 +32,7 @@
         </div>
         <select class="select" aria-label="Etiqueta" [(ngModel)]="etiquetaFiltro">
           <option [ngValue]="null">Todas las etiquetas</option>
-          @for (e of etiquetasFiltro(); track e.id_etiqueta) { <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option> }
+          @for (e of etiquetas(); track e.id_etiqueta) { <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option> }
         </select>
       </div>
     </section>
@@ -46,8 +47,8 @@
           <div class="day" [class.out]="dia.fuera" [class.today]="dia.iso===hoy">
             <div><time [attr.datetime]="dia.iso">{{ dia.numero }}</time>@if (dia.iso===hoy) { <b>Hoy</b> }</div>
             @for (e of dia.eventos; track e.id_evento) {
-              <button [title]="e.titulo" [class.hack]="e.tipo_evento==='HACKATHON'" [class.active]="actual()?.id_evento===e.id_evento" (click)="seleccionar(e.id_evento,panel)">
-                {{ e.tipo_evento==='HACKATHON' ? 'Hackathon' : 'Conf.' }}: {{ e.titulo }}
+              <button [title]="e.titulo" [attr.aria-label]="e.titulo" [class.hack]="e.tipo_evento==='HACKATHON'" [class.active]="actual()?.id_evento===e.id_evento" (click)="seleccionar(e.id_evento,panel)">
+                <span>{{ e.tipo_evento==='HACKATHON' ? 'Hackathon' : 'Conf.' }}: </span>{{ e.titulo }}
               </button>
             }
           </div>
@@ -103,26 +104,19 @@
 
           <div class="field">
             <label for="ev-inicio">Inicio</label>
-            <input id="ev-inicio" class="input" type="datetime-local" [ngModel]="form().fecha_inicio" (ngModelChange)="actualizarInicio($event)" name="inicio" />
+            <input id="ev-inicio" class="input" type="datetime-local" [min]="hoy + 'T00:00'" [ngModel]="form().fecha_inicio" (ngModelChange)="actualizarInicio($event)" name="inicio" />
           </div>
           <div class="field">
             <label for="ev-fin">Fin</label>
-            <input id="ev-fin" class="input" type="datetime-local" [ngModel]="form().fecha_fin" (ngModelChange)="actualizarFin($event)" name="fin" />
+            <input id="ev-fin" class="input" type="datetime-local" [min]="form().fecha_inicio || hoy + 'T00:00'" [ngModel]="form().fecha_fin" (ngModelChange)="actualizarFin($event)" name="fin" />
           </div>
 
           <div class="field">
-            <label for="ev-etiqueta">Curso o etiqueta</label>
+            <label for="ev-etiqueta">Etiqueta</label>
             <select id="ev-etiqueta" class="select" [ngModel]="form().id_etiqueta" (ngModelChange)="actualizarEtiqueta($event)" name="etiqueta">
-              <optgroup label="Mis cursos">
-                @for (e of misCursos(); track e.id_etiqueta) {
-                  <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option>
-                }
-              </optgroup>
-              <optgroup label="Etiquetas comunes">
-                @for (e of comunes(); track e.id_etiqueta) {
-                  <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option>
-                }
-              </optgroup>
+              @for (e of etiquetas(); track e.id_etiqueta) {
+                <option [ngValue]="e.id_etiqueta">{{ e.nombre_etiqueta }}</option>
+              }
             </select>
           </div>
           <div class="field">

@@ -14,7 +14,11 @@
   @if (perfil(); as p) {
     <section class="profile card">
       <header class="profile__hero">
-        <span class="avatar avatar--lg" [style.background]="color()">{{ iniciales() }}</span>
+        @if (foto.url(); as url) {
+          <img class="avatar avatar--lg" [src]="url" alt="Foto de perfil" referrerpolicy="no-referrer" (error)="foto.fallida.set(url)" />
+        } @else {
+          <span class="avatar avatar--lg" [style.background]="color()">{{ iniciales() }}</span>
+        }
         <div>
           <h2>{{ p.alumno.nombre }} {{ p.alumno.apellidos }}</h2>
           <p class="muted"><app-icon name="mail" [size]="14" />{{ p.alumno.email_institucional }}</p>
@@ -23,6 +27,15 @@
       </header>
 
       <div class="profile__body">
+        <section class="profile__section">
+          <h3>Foto de perfil en este navegador</h3>
+          <input hidden #archivo type="file" accept="image/png,image/jpeg,image/webp"
+                 (change)="archivo.files?.length && cambiarFoto(archivo.files!.item(0)); archivo.value = ''" />
+          <button class="btn btn--secondary btn--sm" (click)="archivo.click()">Elegir foto</button>
+          @if (foto.local()) {
+            <button class="btn btn--secondary btn--sm" (click)="cambiarFoto(null)">Quitar foto</button>
+          }
+        </section>
         <section class="profile__section">
           <h3><app-icon name="flag" [size]="17" />Curso activo</h3>
           <div class="profile__course">

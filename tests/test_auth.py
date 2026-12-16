@@ -44,13 +44,13 @@ def test_catalogo_completo_y_roles(client, db_session, mock_external_auth):
     assert (curso["nombre_curso"], curso["rol"]) == ("Sistemas", "PROFESOR")
     headers = {"Authorization": f"Bearer {login['access_token']}"}
     etiquetas = client.get("/api/v1/eventos/etiquetas", headers=headers).json()
-    assert [e["nombre_etiqueta"] for e in etiquetas if e["id_curso"]] == ["Sistemas"]
+    assert len(etiquetas) == 4 and all(e["id_curso"] is None for e in etiquetas)
     cursos[0]["activo"] = False
     cursos[1].update(activo=True, nombre="Big Data")
     altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))
     assert not any(altas.values())
     assert client.get("/api/v1/auth/me", headers=headers).status_code == 403
-    assert db_session.scalar(select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Big Data"))
+    assert db_session.scalar(select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Big Data")) is None
 
     # Una baja individual no borra el historial ni cambia la clave al reactivarse.
     cursos[0]["activo"] = True

@@ -4,15 +4,13 @@ import calendar
 from datetime import date, datetime, time
 from typing import List, Optional
 
-from sqlalchemy import case, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
 from app.db.models import (
     AsistenteConferencia,
-    Curso,
-    CursoUsuarioTajamar,
     EstadoEvento,
     EstadoMiembro,
     EtiquetaGrupo,
@@ -218,37 +216,26 @@ def listar_eventos(
     return [_evento_out(evento, sesion.id_cursos_tajamar) for evento in eventos]
 
 
-def _etiquetas_permitidas(sesion: TokenPayload):
-    cursos = select(CursoUsuarioTajamar.id_curso).where(
-        CursoUsuarioTajamar.id_alumno == sesion.id_alumno,
-        CursoUsuarioTajamar.activo,
-        CursoUsuarioTajamar.curso.has(Curso.activo == True),  # noqa: E712
-    )
+def _etiquetas_permitidas():
     comunes = [e["nombre_etiqueta"] for e in ETIQUETAS_INICIALES]
-    return select(EtiquetaGrupo).where(
-        EtiquetaGrupo.id_curso.in_(cursos)
-        | (EtiquetaGrupo.id_curso.is_(None) & EtiquetaGrupo.nombre_etiqueta.in_(comunes))
-    )
+    return select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta.in_(comunes))
 
 
 def listar_etiquetas(db: Session, sesion: TokenPayload) -> List[EtiquetaGrupo]:
-    prioridad = case(
-        (EtiquetaGrupo.id_curso == sesion.id_curso, 0),
-        (EtiquetaGrupo.id_curso.is_not(None), 1),
-        else_=2,
-    )
-    return list(db.scalars(_etiquetas_permitidas(sesion).order_by(prioridad, EtiquetaGrupo.id_etiqueta)))
+    return list(db.scalars(_etiquetas_permitidas().order_by(EtiquetaGrupo.id_etiqueta)))
 
 
 def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> EventoOut:
+    if datos.fecha_inicio.date() < date.today():
+        raise BadRequestError("La fecha de inicio no puede ser anterior a hoy.")
     inicio = normalizar_datetime(datos.fecha_inicio)
     fin = normalizar_datetime(datos.fecha_fin)
     if inicio is None or fin is None or fin <= inicio:
         raise BadRequestError("La fecha de fin debe ser posterior a la fecha de inicio.")
 
-    etiqueta = db.scalar(_etiquetas_permitidas(sesion).where(EtiquetaGrupo.id_etiqueta == datos.id_etiqueta))
+    etiqueta = db.scalar(_etiquetas_permitidas().where(EtiquetaGrupo.id_etiqueta == datos.id_etiqueta))
     if etiqueta is None:
-        raise BadRequestError("Elige una etiqueta común o de uno de tus cursos activos.")
+        raise BadRequestError("Elige una de las cuatro etiquetas de eventos.")
 
     titulo = datos.titulo.strip()
     if not titulo:

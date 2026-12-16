@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import BadGatewayError, ForbiddenError, UnauthorizedError
 from app.core.security import crear_access_token
-from app.db.seed import sincronizar_etiquetas_cursos
 from app.db.models import (
     Alumno,
     Curso,
@@ -155,7 +154,6 @@ def _sincronizar_catalogo(db: Session, cursos_externos: list[dict]) -> tuple[dic
         curso.activo = datos.get("activo", True)
         cursos[externo] = curso
     db.flush()
-    sincronizar_etiquetas_cursos(db)
     return cursos, nuevos
 
 
@@ -487,8 +485,8 @@ def _resumen_trayecto(db: Session, sesion: TokenPayload) -> TrayectoActivoResume
         modalidad=trayecto.modalidad,
         origen=trayecto.origen.direccion_texto,
         destino=trayecto.destino.direccion_texto,
-        fecha_hora_salida=trayecto.fecha_hora_salida,
-        fecha_hora_regreso=trayecto.fecha_hora_regreso,
+        fecha_hora_salida=trayecto.hora_salida or trayecto.fecha_hora_salida,
+        fecha_hora_regreso=trayecto.hora_regreso or trayecto.fecha_hora_regreso,
         estado_administrativo=trayecto.estado_administrativo,
     )
 

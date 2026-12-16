@@ -1,6 +1,6 @@
 """Esquemas Pydantic de autenticación y sesión."""
 
-from datetime import datetime
+from datetime import datetime, time
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -76,6 +76,7 @@ class TokenPayload(BaseModel):
 class AlumnoPerfilOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    imagen: str | None = None
     id_alumno: int
     nombre: str
     apellidos: str
@@ -89,8 +90,8 @@ class TrayectoActivoResumenOut(BaseModel):
     modalidad: str
     origen: str
     destino: str
-    fecha_hora_salida: datetime
-    fecha_hora_regreso: Optional[datetime] = None
+    fecha_hora_salida: datetime | time
+    fecha_hora_regreso: datetime | time | None = None
     estado_administrativo: str
 
 
