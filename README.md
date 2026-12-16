@@ -96,6 +96,37 @@ Abre `http://127.0.0.1:8000/`. `/api/v1/...`, `/docs` y `/openapi.json` siguen
 siendo rutas del backend. El fallback Angular conserva rutas como
 `/eventos/42` y `/trayectos/7`.
 
+## Compartir CampusFlow desde casa (Windows)
+
+Un ordenador sirve Angular y FastAPI y conserva SQL Server. Los demás solo
+necesitan navegador, Tailscale y su cuenta de Tajamar con matrícula activa.
+
+1. En el ordenador anfitrión configura el proyecto y compila Angular como se
+   explica arriba. Todos instalad [Tailscale](https://tailscale.com/download/windows)
+   e iniciad sesión con cuentas individuales.
+2. En [Access controls](https://console.tailscale.com/admin/acls) limita el
+   acceso de invitados a HTTPS. En una red nueva dedicada al proyecto usa esta
+   política en lugar de la regla inicial que permite todo. En una red existente
+   revisa también los permisos previos: las reglas se suman.
+
+   ```json
+   {
+     "grants": [
+       {"src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"]},
+       {"src": ["autogroup:shared"], "dst": ["*"], "ip": ["tcp:443"]}
+     ]
+   }
+   ```
+
+3. En [Machines](https://console.tailscale.com/admin/machines) busca el ordenador
+   anfitrión, pulsa **… → Share** y envía una invitación individual a cada compañero.
+4. Abre `compartir.bat` en el anfitrión. Si Tailscale pide habilitar HTTPS,
+   sigue el enlace de configuración. Envía al grupo la dirección `https://…ts.net`
+   que aparece después. Cada compañero acepta su invitación y abre esa dirección.
+5. Deja el equipo encendido, sin suspender, con la consola abierta. Pulsa
+   `Ctrl+C` para dejar de servir la web. Para retirar una invitación utiliza
+   **Machines → Share → Revoke invite**. No compartas `.env` ni abras SQL Server a Internet.
+
 ## Docker
 
 El `Dockerfile` compila el frontend y crea una imagen con FastAPI. Docker no está
