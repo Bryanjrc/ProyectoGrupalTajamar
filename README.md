@@ -60,8 +60,8 @@ proyecto_tajamar/
 │   ├── 01_schema_sqlserver.sql  # DDL SQL Server (3FN + índices filtrados)
 │   └── 02_seed_catalogos.sql    # Catálogos iniciales idempotentes
 ├── scripts/
-│   ├── seed_demo.py             # Usuarios/eventos/trayectos de demostración
-│   └── mock_auth_server.py      # Mock local de la API de login de Tajamar
+│   ├── configurar_equipo.py     # Configuración de la conexión a Azure SQL
+│   └── sync_external_users.py  # Sincronización de matrículas de Tajamar
 ├── tests/                       # pytest
 ├── requirements.txt
 ├── requirements-dev.txt
@@ -104,11 +104,7 @@ FastAPI sirve automáticamente el build de Angular cuando existe
 el servicio combinado.
 
 ```powershell
-# Terminal 1: API y SPA
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# Terminal 2, opcional para demo local
-.\.venv\Scripts\python.exe scripts\mock_auth_server.py
 ```
 
 Abre `http://127.0.0.1:8000/`. `/api/v1/...`, `/docs` y `/openapi.json` siguen
@@ -146,33 +142,6 @@ necesitan navegador, Tailscale y su cuenta de Tajamar con matrícula activa.
    `Ctrl+C` para dejar de servir la web. Para retirar una invitación utiliza
    **Machines → Share → Revoke invite**. No compartas `.env` ni abras SQL Server a Internet.
 
-## Docker
-
-El `Dockerfile` compila el frontend y crea una imagen con FastAPI. Docker no está
-incluido en este entorno; cuando esté disponible:
-
-```powershell
-docker compose up --build
-```
-
-Servicio local: `http://localhost:8000/`.
-
-Usa una URL de SQL Server accesible desde Linux (por ejemplo, con
-`host.docker.internal` y autenticación SQL en Docker Desktop). La conexión
-integrada de Windows de `.env.example` es para ejecución nativa.
-
-```powershell
-$env:DB_URL='mssql+pyodbc:///?odbc_connect=...'
-$env:JWT_SECRET=python -c "import secrets; print(secrets.token_urlsafe(48))"
-$env:CORS_ORIGINS='http://localhost:8000'
-docker compose up --build
-```
-
-Para despliegue público se necesita un proveedor concreto (Azure Container Apps,
-Render, Railway, VPS, etc.), una URL HTTPS y el servicio externo de autenticación
-configurado mediante `EXTERNAL_AUTH_URL`. El archivo no contiene credenciales de
-proveedor ni secretos reales.
-
 ## Puesta en marcha rápida (SQL Server)
 
 Requiere Python 3.11+ (probado con 3.14) y ODBC Driver 17/18 para el modo SQL
@@ -208,38 +177,6 @@ sin matrículas, y usa los roles de `/api/Admin/UsuariosActivos`. Para seleccion
 curso o etiquetar eventos deben estar activos tanto el curso como la matrícula.
 Si ya existe `dbo.ALUMNOS`, sigue el procedimiento de migración antes de sincronizar.
 
-### Probar el login sin la API real
-
-La API externa del profesor exige credenciales reales. Para una demo local:
-
-```powershell
-# Terminal 1: datos demo
-.\.venv\Scripts\python.exe scripts\seed_demo.py
-
-# Terminal 2: mock de la API externa (puerto 9000)
-.\.venv\Scripts\python.exe scripts\mock_auth_server.py
-
-# Terminal 3: API apuntando al mock
-$env:EXTERNAL_AUTH_URL = "http://127.0.0.1:9000/api/Auth/Login"
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
-```
-
-Credenciales demo (password `12345`):
-
-| Email | Cursos |
-| :--- | :--- |
-| `alumno.demo@tajamar365.com` | 1º DAM |
-| `conductor.demo@tajamar365.com` | 2º DAM |
-| `pasajero.demo@tajamar365.com` | 2º DAM |
-| `otro.demo@tajamar365.com` | 1º ASIR |
-| `multi.demo@tajamar365.com` | 1º DAM + 2º DAM (prueba selección de curso) |
-
-```powershell
-curl.exe -X POST http://127.0.0.1:8000/api/v1/auth/login `
-  -H "Content-Type: application/json" `
-  -d '{\"userName\":\"alumno.demo@tajamar365.com\",\"password\":\"12345\"}'
-```
-
 ## Configuración SQL Server
 
 ### Modelo entidad-relación
@@ -253,12 +190,8 @@ Cada compañero ejecuta la aplicación en su ordenador. Todas las instalaciones
 apuntan a la misma base, por lo que los cambios se ven al volver a cargar la
 página. No hace falta Tailscale ni mantener encendido el ordenador de otro alumno.
 
-1. El responsable verifica que el firewall permite la conexión. Para la práctica
-   podéis usar la cuenta compartida `adminsql` y su contraseña, entregándolas
-   únicamente a los miembros del grupo. No las subáis a GitHub.
-
-   La cuenta tiene permisos administrativos, así que cualquiera que la use puede
-   modificar o borrar datos de Azure SQL.
+1. El responsable verifica que el firewall permite la conexión y facilita
+   una cuenta con los permisos necesarios para ejecutar la aplicación.
    En Windows puedes seguir el instalador del principio en vez de los pasos manuales.
 2. Clona el proyecto e instala Python, ODBC Driver 18 y las dependencias de la
    sección «Puesta en marcha rápida». Copia `.env.example` a `.env` y genera
@@ -280,8 +213,8 @@ página. No hace falta Tailscale ni mantener encendido el ordenador de otro alum
    ejecuta `.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
    Abre http://127.0.0.1:8000 e inicia sesión con tu cuenta de Tajamar.
 
-En una base compartida **no ejecutes** los scripts de creación, copia, datos
-demo o pruebas. Al reanudarse Azure SQL el primer acceso puede tardar un minuto.
+En una base compartida **no ejecutes** los scripts de creación, copia o pruebas.
+Al reanudarse Azure SQL el primer acceso puede tardar un minuto.
 Cierra las sesiones de SSMS cuando no las uses para facilitar la pausa automática.
 
 #### Solo para la primera copia en una base sin Atajar

@@ -26,7 +26,7 @@ main {
   letter-spacing: -.045em;
   color: #093e32;
 }
-.login__card, form, .login__cursos, .login__demo-grid {
+.login__card, form, .login__cursos {
   display: grid;
   min-width: 0;
   gap: 20px;
@@ -78,7 +78,7 @@ footer {
   border-top: 1px solid #e3ebe5;
   padding-top: 22px;
 }
-.login__curso, .login__demo-btn {
+.login__curso {
   padding: 12px;
   background: white;
   border: 1px solid var(--line);
@@ -87,7 +87,6 @@ footer {
 }
 .login__curso:hover { background: var(--surface-2); border-color: var(--brand); }
 .login__curso-body { flex: 1; display: grid; }
-.login__demo-btn span { display: block; }
 @media (max-width: 940px) {
   .login__card { padding: 40px 7%; }
   .intro { padding: 26px; }

@@ -46,7 +46,7 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(router.url).toBe('/login');
     expect(compiled.querySelector('input[autocomplete=username][inputmode=email]')).toBeTruthy();
-    expect(compiled.querySelector('.login__demo')).toBeNull();
+    expect(compiled.querySelector('input[autocomplete=current-password]')).toBeTruthy();
   });
 
   it('vuelve a comprobar la caducidad aunque el token no cambie', () => {

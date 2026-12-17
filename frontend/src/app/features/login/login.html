@@ -80,22 +80,6 @@
           </button>
         </form>
 
-        @if (mostrarDemo) {
-          <div class="login__demo">
-            <div class="login__demo-title">
-              <app-icon name="info" [size]="15" />
-              <span>Cuentas de demostración (mock local, contraseña <code>12345</code>)</span>
-            </div>
-            <div class="login__demo-grid">
-              @for (d of demos; track d.email) {
-                <button type="button" class="login__demo-btn" (click)="usarDemo(d.email)">
-                  <strong>{{ d.nombre }}</strong>
-                  <span>{{ d.email }}</span>
-                </button>
-              }
-            </div>
-          </div>
-        }
       } @else {
         <div class="login__head">
           <span class="badge badge--amber"><app-icon name="sparkles" [size]="13" /> Varios cursos</span>

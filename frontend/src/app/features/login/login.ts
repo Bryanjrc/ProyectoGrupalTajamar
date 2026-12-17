@@ -1,7 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/auth.service';
 import { extraerMensajeError } from '../../core/format';
 import { CursoUsuario } from '../../core/models';
@@ -21,7 +20,6 @@ export class Login {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
 
-  readonly mostrarDemo = environment.mostrarAyudaDemo;
   private readonly hoy = new Date();
   private readonly anio = this.hoy.getFullYear() - Number(this.hoy.getMonth() < 8);
   readonly periodo = `${this.anio}/${String(this.anio + 1).slice(-2)}`;
@@ -37,19 +35,6 @@ export class Login {
 
   paso(): 'login' | 'curso' {
     return this.auth.autenticado() && this.auth.seleccionPendiente() ? 'curso' : 'login';
-  }
-
-  readonly demos = [
-    { email: 'alumno.demo@tajamar365.com', nombre: 'Ana · 1º DAM' },
-    { email: 'conductor.demo@tajamar365.com', nombre: 'Carlos · 2º DAM' },
-    { email: 'pasajero.demo@tajamar365.com', nombre: 'Paula · 2º DAM' },
-    { email: 'multi.demo@tajamar365.com', nombre: 'Marta · 2 cursos' },
-  ];
-
-  usarDemo(email: string): void {
-    this.email.set(email);
-    this.password.set('12345');
-    this.error.set(null);
   }
 
   async enviar(): Promise<void> {
