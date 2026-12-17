@@ -33,9 +33,12 @@ export class Login {
   readonly verPassword = signal(false);
   readonly cargando = signal(false);
   readonly error = signal<string | null>(null);
-  readonly paso = signal<'login' | 'curso'>('login');
-  readonly cursos = signal<CursoUsuario[]>([]);
+  readonly cursos = this.auth.cursos;
   readonly seleccionando = signal<number | null>(null);
+
+  paso(): 'login' | 'curso' {
+    return this.auth.autenticado() && this.auth.seleccionPendiente() ? 'curso' : 'login';
+  }
 
   readonly demos = [
     { email: 'alumno.demo@tajamar365.com', nombre: 'Ana · 1º DAM' },
@@ -62,13 +65,10 @@ export class Login {
     const email = usuario.includes('@') ? usuario : `${usuario}@tajamar365.com`;
     this.cargando.set(true);
     try {
-      const res = await this.auth.login(email, password, this.recordar);
-      if (res.requiere_seleccion_curso && res.cursos_disponibles.length > 1) {
-        this.cursos.set(res.cursos_disponibles);
-        this.paso.set('curso');
-      } else {
-        this.entrar();
-      }
+      await this.auth.login(email, password, this.recordar);
+      this.password.set('');
+      this.verPassword.set(false);
+      if (this.auth.autenticado() && !this.auth.seleccionPendiente()) this.entrar();
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -82,7 +82,7 @@ export class Login {
     this.seleccionando.set(curso.id_cursos_tajamar);
     try {
       await this.auth.seleccionarCurso(curso.id_cursos_tajamar);
-      this.entrar();
+      if (this.auth.autenticado()) this.entrar();
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -92,9 +92,7 @@ export class Login {
 
   cancelarSeleccion(): void {
     this.auth.cerrarSesion(false);
-    this.paso.set('login');
     this.password.set('');
-    this.cursos.set([]);
     this.error.set(null);
   }
 

@@ -50,10 +50,15 @@ export class AuthService {
   readonly perfil = this._perfil.asReadonly();
   readonly cargandoPerfil = this._cargandoPerfil.asReadonly();
 
-  readonly autenticado = computed(() => {
+  // El paso del tiempo no invalida un computed de Angular.
+  autenticado(): boolean {
     const s = this._sesion();
     return !!s?.access_token && tokenVigente(s.access_token);
-  });
+  }
+
+  seleccionPendiente(): boolean {
+    return !!this._sesion()?.requiere_seleccion_curso && this.cursos().length > 1;
+  }
 
   readonly cursos = computed<CursoUsuario[]>(() => this._sesion()?.cursos_disponibles ?? []);
 
@@ -90,7 +95,7 @@ export class AuthService {
       const raw = storage.getItem(CLAVE_SESION);
       if (!raw) return null;
       const sesion = JSON.parse(raw) as SesionGuardada;
-      if (!sesion?.access_token || !tokenVigente(sesion.access_token)) {
+      if (!sesion?.access_token || !tokenVigente(sesion.access_token) || !Array.isArray(sesion.cursos_disponibles)) {
         storage.removeItem(CLAVE_SESION);
         return null;
       }
@@ -125,6 +130,7 @@ export class AuthService {
     };
     this._perfil.set(null);
     this.persistir(sesion);
+    if (this.seleccionPendiente()) return res;
     try {
       await this.refrescarPerfil();
     } catch {
@@ -134,9 +140,12 @@ export class AuthService {
   }
 
   async seleccionarCurso(idCursosTajamar: number): Promise<SeleccionarCursoResponse> {
-    const res = await firstValueFrom(this.api.seleccionarCurso(idCursosTajamar));
     const actual = this._sesion();
     if (!actual) throw new Error('No hay sesión activa.');
+    const res = await firstValueFrom(this.api.seleccionarCurso(idCursosTajamar));
+    if (actual.access_token !== this._sesion()?.access_token) {
+      throw new Error('La sesión ha cambiado.');
+    }
     this._perfil.set(null);
     this.persistir({
       ...actual,
