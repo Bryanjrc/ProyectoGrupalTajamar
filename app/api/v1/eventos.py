@@ -71,6 +71,26 @@ def crear_evento(
     return eventos_service.crear_evento(db, sesion, datos)
 
 
+@router.put("/{id_evento}", summary="Editar un evento propio")
+def editar_evento(
+    id_evento: int,
+    datos: EventoCreate,
+    db: Session = Depends(get_db),
+    sesion: TokenPayload = Depends(get_current_session),
+) -> EventoOut:
+    return eventos_service.editar_evento(db, sesion, id_evento, datos)
+
+
+@router.delete("/{id_evento}", status_code=status.HTTP_204_NO_CONTENT, summary="Eliminar un evento propio")
+def eliminar_evento(
+    id_evento: int,
+    db: Session = Depends(get_db),
+    sesion: TokenPayload = Depends(get_current_session),
+) -> Response:
+    eventos_service.eliminar_evento(db, sesion, id_evento)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.get("/{id_evento}", response_model=EventoOut, summary="Detalle de un evento")
 def obtener_evento(
     id_evento: int,

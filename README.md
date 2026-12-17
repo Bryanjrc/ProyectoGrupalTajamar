@@ -415,6 +415,8 @@ siempre se toma del JWT validado.
 | `GET` | `/eventos/etiquetas` | FullStack, IA & Big Data, Multi Cloud y Ciberseguridad |
 | `POST` | `/eventos` | Crea `CONFERENCIA` o `HACKATHON` (201) |
 | `GET` | `/eventos/{id_evento}` | Detalle con reglas de privacidad |
+| `PUT` | `/eventos/{id_evento}` | El creador, desde el curso de publicación, puede editar un evento activo. Mismos campos que al crear; el tipo se conserva. |
+| `DELETE` | `/eventos/{id_evento}` | El creador retira el evento del calendario (204). Se conserva el historial. Si hay trayectos activos, devuelve 409. |
 | `POST` | `/eventos/{id_evento}/inscribirse` | Inscripción directa a conferencia (201) |
 | `DELETE` | `/eventos/{id_evento}/inscribirse` | Cancela asistencia (204) |
 | `POST` | `/eventos/{id_evento}/grupos` | Crea grupo de hackathon, máximo 4 (201) |

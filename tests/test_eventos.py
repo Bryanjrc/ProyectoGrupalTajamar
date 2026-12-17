@@ -20,6 +20,31 @@ def _crear_evento(client, headers, **overrides):
     return client.post("/api/v1/eventos", json=_payload_evento(**overrides), headers=headers)
 
 
+def test_gestion_evento_propio(client, usuario):
+    autor = usuario("autor@tajamar365.com")["headers"]
+    otro = usuario("otro@tajamar365.com")["headers"]
+    evento = _crear_evento(client, autor).json()
+    url = f"/api/v1/eventos/{evento['id_evento']}"
+    assert evento["puede_gestionar"]
+    assert not client.get(url, headers=otro).json()["puede_gestionar"]
+    cambios = _payload_evento(titulo="  Nueva charla  ", id_etiqueta=2, ubicacion="Aula 3")
+    assert client.put(url, headers=otro, json=cambios).status_code == 403
+    assert client.delete(url, headers=otro).status_code == 403
+    for invalido in ({"tipo_evento": "HACKATHON"}, {"titulo": " "}, {"fecha_fin": cambios["fecha_inicio"]}):
+        assert client.put(url, headers=autor, json=cambios | invalido).status_code == 400
+    assert client.post(url + "/inscribirse", headers=otro).is_success
+    editado = client.put(url, headers=autor, json=cambios).json()
+    assert editado["titulo"] == "Nueva charla"
+    assert editado["ubicacion"] == "Aula 3"
+    assert editado["id_etiqueta"] == 2
+    assert editado["total_asistentes"] == 1
+    assert client.delete(url, headers=autor).status_code == 204
+    assert client.get("/api/v1/eventos", headers=otro).json() == []
+    assert client.get(url, headers=otro).status_code == 404
+    assert client.post(url + "/inscribirse", headers=autor).status_code == 404
+    assert client.put(url, headers=autor, json=cambios).status_code == 404
+
+
 def test_etiquetas_comunes_al_cambiar_de_curso(client, usuario):
     alumno = usuario("multi@tajamar365.com", cursos=["IA", "CLOUD"])
     otro = usuario("otro@tajamar365.com", cursos=["ASIR"])

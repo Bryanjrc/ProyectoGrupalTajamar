@@ -8,16 +8,18 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core.exceptions import BadRequestError, ConflictError, NotFoundError
+from app.core.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 from app.db.models import (
     AsistenteConferencia,
     EstadoEvento,
     EstadoMiembro,
+    EstadoTrayecto,
     EtiquetaGrupo,
     Evento,
     GrupoHackathon,
     MiembroGrupoHackathon,
     TipoEvento,
+    Trayecto,
     ahora_bd,
 )
 from app.db.seed import ETIQUETAS_INICIALES
@@ -61,11 +63,19 @@ def _grupo_out(grupo: GrupoHackathon, id_curso_tajamar: int) -> GrupoHackathonOu
     )
 
 
+def _puede_gestionar(evento: Evento, id_curso_tajamar: int) -> bool:
+    return (
+        evento.creado_por_id_curso_tajamar == id_curso_tajamar
+        and evento.estado in EstadoEvento.ABIERTOS
+    )
+
+
 def _evento_out(evento: Evento, id_curso_tajamar: int) -> EventoOut:
     if evento.tipo_evento == TipoEvento.CONFERENCIA:
         asistentes = [usuario_basico(a.curso_usuario) for a in evento.asistentes]
         return EventoOut(
             id_evento=evento.id_evento,
+            puede_gestionar=_puede_gestionar(evento, id_curso_tajamar),
             titulo=evento.titulo,
             descripcion=evento.descripcion,
             tipo_evento=TipoEvento.CONFERENCIA,
@@ -89,6 +99,7 @@ def _evento_out(evento: Evento, id_curso_tajamar: int) -> EventoOut:
     ]
     return EventoOut(
         id_evento=evento.id_evento,
+        puede_gestionar=_puede_gestionar(evento, id_curso_tajamar),
         titulo=evento.titulo,
         descripcion=evento.descripcion,
         tipo_evento=TipoEvento.HACKATHON,
@@ -112,7 +123,7 @@ def _cargar_evento(db: Session, id_evento: int) -> Evento:
         .where(Evento.id_evento == id_evento)
         .execution_options(populate_existing=True)
     )
-    if evento is None:
+    if evento is None or evento.estado == EstadoEvento.CANCELADO:
         raise NotFoundError("El evento indicado no existe.")
     return evento
 
@@ -122,7 +133,7 @@ def _bloquear_evento(db: Session, id_evento: int) -> Evento:
         select(Evento).where(Evento.id_evento == id_evento), Evento, db
     )
     evento = db.scalar(stmt)
-    if evento is None:
+    if evento is None or evento.estado == EstadoEvento.CANCELADO:
         raise NotFoundError("El evento indicado no existe.")
     return evento
 
@@ -225,11 +236,11 @@ def listar_etiquetas(db: Session, sesion: TokenPayload) -> List[EtiquetaGrupo]:
     return list(db.scalars(_etiquetas_permitidas().order_by(EtiquetaGrupo.id_etiqueta)))
 
 
-def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> EventoOut:
-    if datos.fecha_inicio.date() < date.today():
-        raise BadRequestError("La fecha de inicio no puede ser anterior a hoy.")
+def _aplicar_datos(db: Session, evento: Evento, datos: EventoCreate) -> None:
     inicio = normalizar_datetime(datos.fecha_inicio)
     fin = normalizar_datetime(datos.fecha_fin)
+    if inicio != evento.fecha_inicio and datos.fecha_inicio.date() < date.today():
+        raise BadRequestError("La fecha de inicio no puede ser anterior a hoy.")
     if inicio is None or fin is None or fin <= inicio:
         raise BadRequestError("La fecha de fin debe ser posterior a la fecha de inicio.")
 
@@ -241,20 +252,52 @@ def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> Even
     if not titulo:
         raise BadRequestError("El título del evento no puede estar vacío.")
 
+    evento.titulo = titulo
+    evento.descripcion = datos.descripcion
+    evento.id_etiqueta = datos.id_etiqueta
+    evento.fecha_inicio = inicio
+    evento.fecha_fin = fin
+    evento.ubicacion = datos.ubicacion
+
+
+def crear_evento(db: Session, sesion: TokenPayload, datos: EventoCreate) -> EventoOut:
     evento = Evento(
-        titulo=titulo,
-        descripcion=datos.descripcion,
         tipo_evento=datos.tipo_evento,
-        id_etiqueta=datos.id_etiqueta,
-        fecha_inicio=inicio,
-        fecha_fin=fin,
-        ubicacion=datos.ubicacion,
         estado=EstadoEvento.PROGRAMADO,
         creado_por_id_curso_tajamar=sesion.id_cursos_tajamar,
     )
+    _aplicar_datos(db, evento, datos)
     db.add(evento)
     db.commit()
     return _evento_out(_cargar_evento(db, evento.id_evento), sesion.id_cursos_tajamar)
+
+
+def _evento_gestionable(db: Session, sesion: TokenPayload, id_evento: int) -> Evento:
+    evento = _bloquear_evento(db, id_evento)
+    if not _puede_gestionar(evento, sesion.id_cursos_tajamar):
+        raise ForbiddenError("Solo el creador puede gestionar el evento mientras esté activo.")
+    return evento
+
+
+def editar_evento(db: Session, sesion: TokenPayload, id_evento: int, datos: EventoCreate) -> EventoOut:
+    evento = _evento_gestionable(db, sesion, id_evento)
+    if datos.tipo_evento != evento.tipo_evento:
+        raise BadRequestError("No se puede cambiar el tipo de un evento publicado.")
+    _aplicar_datos(db, evento, datos)
+    db.commit()
+    return obtener_evento(db, sesion, id_evento)
+
+
+def eliminar_evento(db: Session, sesion: TokenPayload, id_evento: int) -> None:
+    evento = _evento_gestionable(db, sesion, id_evento)
+    activo = db.scalar(select(Trayecto.id_trayecto).where(
+        Trayecto.id_evento == id_evento,
+        Trayecto.estado_administrativo == EstadoTrayecto.ACTIVO,
+    ).limit(1))
+    if activo is not None:
+        raise ConflictError("Los conductores deben cancelar los trayectos activos antes de eliminar el evento.")
+    evento.estado = EstadoEvento.CANCELADO
+    db.commit()
 
 
 def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:

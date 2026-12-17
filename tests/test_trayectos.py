@@ -279,6 +279,12 @@ def test_trayecto_asociado_a_evento(client, usuario):
         assert client.post(url, headers=externo["headers"]).status_code == 201
         assert client.post(url, headers=externo["headers"]).status_code == 409
 
+    url_evento = f"/api/v1/eventos/{evento['id_evento']}"
+    assert client.delete(url_evento, headers=organizador["headers"]).status_code == 409
+    cancelar = f"/api/v1/trayectos/{datos['id_trayecto']}/cancelar"
+    assert client.patch(cancelar, headers=conductor["headers"]).is_success
+    assert client.delete(url_evento, headers=organizador["headers"]).status_code == 204
+
 
 def test_limite_dia_de_inicio(client, usuario):
     from datetime import date, timedelta

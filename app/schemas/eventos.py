@@ -23,6 +23,7 @@ class GrupoHackathonOut(BaseModel):
 
 class EventoOut(BaseModel):
     id_evento: int
+    puede_gestionar: bool
     titulo: str
     descripcion: Optional[str] = None
     tipo_evento: Literal["CONFERENCIA", "HACKATHON"]

@@ -294,7 +294,10 @@ def crear_trayecto(
 
     id_evento = None
     if datos.tipo_trayecto == TipoTrayecto.EVENTO:
-        evento = db.get(Evento, datos.id_evento)
+        # Serializar el alta con la posible cancelación del evento.
+        evento = db.scalar(bloqueo_actualizacion(
+            select(Evento).where(Evento.id_evento == datos.id_evento), Evento, db
+        ))
         if evento is None or evento.estado not in EstadoEvento.ABIERTOS:
             raise BadRequestError("El evento indicado no existe o no está activo.")
         id_evento = evento.id_evento
