@@ -70,9 +70,7 @@
 
           <div class="row">
             <label class="remember"><input type="checkbox" name="recordar" [(ngModel)]="recordar" /> Recordarme</label>
-            <button class="linklike" type="button" (click)="ayuda.set(!ayuda())" [attr.aria-expanded]="ayuda()">¿Olvidaste tu contraseña?</button>
           </div>
-          @if (ayuda()) { <p class="small">Solicita al centro el restablecimiento de tu contraseña institucional de Tajamar.</p> }
           <button type="submit" class="btn btn--primary btn--block" [disabled]="cargando()">
             @if (cargando()) {
               <span class="spinner"></span> Comprobando credenciales…

@@ -179,15 +179,6 @@
   margin-top: 2px;
 }
 
-.profile__activity--empty {
-  background: var(--surface-2);
-}
-
-.profile__activity--empty:hover {
-  border-color: var(--line);
-  background: var(--surface-2);
-}
-
 @media (max-width: 520px) {
   .profile__hero {
     align-items: flex-start;
@@ -199,14 +190,5 @@
 
   .profile__body {
     padding: 16px;
-  }
-
-  .profile__activity--empty {
-    display: grid;
-    grid-template-columns: auto 1fr;
-  }
-  .profile__activity--empty .btn {
-    grid-column: 2;
-    justify-self: start;
   }
 }

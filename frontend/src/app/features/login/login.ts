@@ -25,7 +25,6 @@ export class Login {
   private readonly hoy = new Date();
   private readonly anio = this.hoy.getFullYear() - Number(this.hoy.getMonth() < 8);
   readonly periodo = `${this.anio}/${String(this.anio + 1).slice(-2)}`;
-  readonly ayuda = signal(false);
   recordar = true;
 
   readonly email = signal('');

@@ -3,7 +3,7 @@
     <div>
       <div class="page-header__eyebrow">Mi cuenta</div>
       <h1>Perfil del alumno</h1>
-      <p class="page-header__sub">Tus cursos, actividad y datos institucionales.</p>
+      <p class="page-header__sub">Tus cursos y datos institucionales.</p>
     </div>
     <button type="button" class="btn btn--secondary" [disabled]="cargando()" (click)="refrescar()">
       @if (cargando()) { <span class="spinner spinner--dark"></span> } @else { <app-icon name="refresh" [size]="16" /> }
@@ -27,15 +27,6 @@
       </header>
 
       <div class="profile__body">
-        <section class="profile__section">
-          <h3>Foto de perfil en este navegador</h3>
-          <input hidden #archivo type="file" accept="image/png,image/jpeg,image/webp"
-                 (change)="archivo.files?.length && cambiarFoto(archivo.files!.item(0)); archivo.value = ''" />
-          <button class="btn btn--secondary btn--sm" (click)="archivo.click()">Elegir foto</button>
-          @if (foto.local()) {
-            <button class="btn btn--secondary btn--sm" (click)="cambiarFoto(null)">Quitar foto</button>
-          }
-        </section>
         <section class="profile__section">
           <h3><app-icon name="flag" [size]="17" />Curso activo</h3>
           <div class="profile__course">
@@ -66,26 +57,9 @@
           </section>
         }
 
-        <section class="profile__section">
-          <h3><app-icon name="route" [size]="17" />Mi actividad</h3>
-          @if (p.trayecto_activo) {
-            <a class="profile__activity" [routerLink]="['/trayectos', p.trayecto_activo.id_trayecto]">
-              <span class="profile__activity-icon"><app-icon name="car" [size]="18" /></span>
-              <span>
-                <strong>{{ p.trayecto_activo.origen }} → {{ p.trayecto_activo.destino }}</strong>
-                <small>{{ p.trayecto_activo.rol }} · {{ formatFechaHora(p.trayecto_activo.fecha_hora_salida) }}</small>
-              </span>
-              <app-icon name="arrow-right" [size]="16" />
-            </a>
-          } @else {
-            <div class="profile__activity profile__activity--empty">
-              <span class="profile__activity-icon"><app-icon name="car" [size]="18" /></span>
-              <span><strong>Sin trayecto activo</strong><small>Puedes crear uno o unirte desde el tablón.</small></span>
-              <a class="btn btn--secondary btn--sm" routerLink="/trayectos">Ver trayectos</a>
-            </div>
-          }
-
-          @if (p.grupos_hackathon_activos.length) {
+        @if (p.grupos_hackathon_activos.length) {
+          <section class="profile__section">
+            <h3><app-icon name="users" [size]="17" />Mis grupos de hackathon</h3>
             <div class="profile__groups">
               @for (g of p.grupos_hackathon_activos; track g.id_grupo) {
                 <a class="profile__activity" [routerLink]="['/eventos', g.id_evento]">
@@ -95,8 +69,8 @@
                 </a>
               }
             </div>
-          }
-        </section>
+          </section>
+        }
       </div>
     </section>
   } @else {
