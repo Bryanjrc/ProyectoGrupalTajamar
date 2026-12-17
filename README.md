@@ -1,7 +1,6 @@
-# Tajamar CampusFlow — API Backend (FastAPI)
+# Atajar · Tajamar CampusFlow — Angular y FastAPI
 
-Implementación del backend descrito en la especificación técnica de **Tajamar
-CampusFlow**: calendario académico (conferencias y hackathons) y movilidad
+Aplicación para gestionar el calendario académico (conferencias y hackathons) y la movilidad
 compartida (rutinas, eventos y otros viajes puntuales), con autenticación
 delegada en la API externa de Tajamar y base de datos relacional 3FN.
 
@@ -43,6 +42,7 @@ vuelve a ejecutar `instalar.bat` para recompilar la web conservando la configura
 
 ```text
 proyecto_tajamar/
+├── frontend/                    # Angular: acceso, eventos, trayectos y perfil
 ├── app/
 │   ├── main.py                  # FastAPI, CORS, handlers globales, lifespan
 │   ├── core/
@@ -72,18 +72,22 @@ proyecto_tajamar/
 ## Frontend Angular
 
 El frontend está en `frontend/` y usa Angular standalone, señales, formularios
-reactivos por plantilla y Leaflet/OpenStreetMap. No requiere claves comerciales:
+por plantilla y Leaflet/OpenStreetMap. No requiere claves comerciales:
 Nominatim se usa para búsqueda/reversa de direcciones y OSM para los mapas.
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm start
 ```
 
 Angular se sirve en `http://localhost:4200`. La configuración `proxy.conf.json`
 redirige `/api` a `http://127.0.0.1:8000`, por lo que no es necesario cambiar
 `environment.apiUrl` durante el desarrollo.
+
+En el acceso puedes escribir el usuario sin dominio o el correo completo.
+Si escribes solo el usuario se añade `@tajamar365.com`. Si tienes varios cursos,
+el portal recupera la selección pendiente al recargar la página.
 
 Build de producción:
 
@@ -477,8 +481,14 @@ o por coordenadas (tolerancia de 1e-6), evitando duplicados en `UBICACIONES`.
 
 ## Pruebas
 
+Desde la raíz, con el entorno virtual creado:
+
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pytest -q
+npm --prefix frontend ci
+npm --prefix frontend test -- --watch=false
+npm --prefix frontend run build
 ```
 
 Por defecto la suite usa un SQLite temporal. Para ejecutarla contra un **SQL
@@ -490,11 +500,7 @@ $env:TEST_DB_URL = "mssql+pyodbc:///?odbc_connect=DRIVER%3D%7BODBC+Driver+18+for
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Validado con SQL Server 2025 Express + ODBC Driver 18: 30/30 tests en verde,
-DDL/seed ejecutados con `sqlcmd`, y smoke completo con `seed_demo.py` y
-`AUTO_CREATE_TABLES=false`.
-
-Cubren:
+Las pruebas de la API cubren:
 
 - login correcto, multi-curso, selección de curso, usuario sin alta/sin curso;
 - credenciales inválidas (`401`), API externa caída/timeout (`502`);
