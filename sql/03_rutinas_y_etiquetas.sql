@@ -1,4 +1,4 @@
--- Ejecutar una vez en la base de CampusFlow que todavía usa fechas en las rutinas.
+-- Ejecutar una vez en la base de Atajar que todavía usa fechas en las rutinas.
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;

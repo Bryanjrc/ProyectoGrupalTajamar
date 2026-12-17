@@ -1,5 +1,5 @@
 /* ============================================================================
-   Tajamar CampusFlow - Catálogos iniciales
+   Atajar - Catálogos iniciales
    Idempotente: se puede ejecutar varias veces.
    ============================================================================ */
 

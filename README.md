@@ -1,4 +1,4 @@
-# Atajar · Tajamar CampusFlow — Angular y FastAPI
+# Atajar — Angular y FastAPI
 
 Aplicación para gestionar el calendario académico (conferencias y hackathons) y la movilidad
 compartida (rutinas, eventos y otros viajes puntuales), con autenticación
@@ -115,7 +115,7 @@ Abre `http://127.0.0.1:8000/`. `/api/v1/...`, `/docs` y `/openapi.json` siguen
 siendo rutas del backend. El fallback Angular conserva rutas como
 `/eventos/42` y `/trayectos/7`.
 
-## Compartir CampusFlow desde casa (Windows)
+## Compartir Atajar desde casa (Windows)
 
 Un ordenador sirve Angular y FastAPI y conserva SQL Server. Los demás solo
 necesitan navegador, Tailscale y su cuenta de Tajamar con matrícula activa.
@@ -284,16 +284,16 @@ En una base compartida **no ejecutes** los scripts de creación, copia, datos
 demo o pruebas. Al reanudarse Azure SQL el primer acceso puede tardar un minuto.
 Cierra las sesiones de SSMS cuando no las uses para facilitar la pausa automática.
 
-#### Solo para la primera copia en una base sin CampusFlow
+#### Solo para la primera copia en una base sin Atajar
 
 Con la aplicación detenida, `DB_URL` apunta al origen local y `AZURE_DB_URL`
 se define temporalmente en el entorno con la conexión de destino y permisos DDL.
 `python -m scripts.copiar_azure --base AZURETAJAMAR` ensaya la copia y la revierte.
 Añade `--aplicar` para confirmarla tras comparar las filas. El script rechaza
-destinos con objetos de CampusFlow existentes. La copia no sincroniza cambios
+destinos con objetos de Atajar existentes. La copia no sincroniza cambios
 posteriores. El rol de ejecución y sus usuarios se administran por separado.
 
-### Migrar desde el esquema anterior de CampusFlow
+### Migrar desde el esquema anterior de Atajar
 
 Detén la API, verifica que `DB_URL` apunta a la base indicada y crea una copia
 completa con `BACKUP DATABASE ... WITH COPY_ONLY, CHECKSUM`. Comprueba la copia con
@@ -318,7 +318,7 @@ en Tajamar. Los estados de evento son `PROGRAMADO`, `EN_CURSO`, `FINALIZADO` y
 `CANCELADO`. Las vistas `VW_TRAYECTOS_ESTADO` y `VW_GRUPOS_HACKATHON` calculan
 la ocupación a partir de las participaciones actuales.
 
-Dos tablas auxiliares fuera de `dbo` mantienen características de CampusFlow:
+Dos tablas auxiliares fuera de `dbo` mantienen características de Atajar:
 `campusflow.Bajas` conserva las matrículas desactivadas con historial, y
 `campusflow.VinculosCurso` vincula códigos externos sin cambiar la
 estructura del centro. Si solo se conoce el año académico, `FechasEstimadas=1`
@@ -398,7 +398,7 @@ Flujo del login:
 3. Si el login es correcto, se busca `USUARIOSTAJAMAR.EMAIL` + `ESTADO = 1`
    y sus matrículas en cursos activos de `CURSOSTAJAMAR`. El rol se obtiene
    mediante `USUARIOSTAJAMAR.IDROLE` → `ROLESCHARLASTAJAMAR.IDROLE`.
-4. Se emite el JWT de CampusFlow con `sub`, `id_alumno`,
+4. Se emite el JWT de Atajar con `sub`, `id_alumno`,
    `id_cursos_tajamar`, `id_curso`, `codigo_curso`, `rol`, `id_rol_externo`,
    `exp` e `iat`.
 5. Si hay varios cursos, `requiere_seleccion_curso = true` y el primer curso

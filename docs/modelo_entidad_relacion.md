@@ -1,4 +1,4 @@
-# Modelo entidad-relación de CampusFlow
+# Modelo entidad-relación de Atajar
 
 Base de datos: `AZURETAJAMAR`
 Esquema definido en [`sql/01_schema_sqlserver.sql`](../sql/01_schema_sqlserver.sql).
@@ -141,7 +141,7 @@ erDiagram
 | Relación | Cardinalidad | Descripción |
 |---|---:|---|
 | `USUARIOSTAJAMAR` – `CURSOSTAJAMAR` | N:M | Se implementa mediante `CURSOSUSUARIOSTAJAMAR`, que representa la matrícula. |
-| `CURSOSTAJAMAR` – `VinculosCurso` | 1:0..1 | Guarda el código y la configuración específica de CampusFlow. |
+| `CURSOSTAJAMAR` – `VinculosCurso` | 1:0..1 | Guarda el código y la configuración específica de Atajar. |
 | `CURSOSUSUARIOSTAJAMAR` – `EVENTOS` | 1:N | Un alumno matriculado puede crear eventos. |
 | `EVENTOS` – `ASISTENTES_CONFERENCIA` | 1:N | Registra las inscripciones a una conferencia. |
 | `EVENTOS` – `GRUPOS_HACKATHON` | 1:N | Un hackathon puede tener varios grupos. |
@@ -167,4 +167,4 @@ erDiagram
 - `VW_TRAYECTOS_ESTADO` calcula plazas ocupadas y disponibles.
 - `VW_GRUPOS_HACKATHON` calcula los miembros activos y si el grupo está completo.
 - `campusflow.VinculosCurso` y `campusflow.Bajas` separan los metadatos de
-  CampusFlow de las tablas académicas principales de Tajamar.
+  Atajar de las tablas académicas principales de Tajamar.

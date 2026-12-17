@@ -39,7 +39,7 @@
         <section class="profile__section">
           <h3><app-icon name="flag" [size]="17" />Curso activo</h3>
           <div class="profile__course">
-            <span class="profile__course-mark">{{ curso()?.codigo_curso || 'CF' }}</span>
+            <span class="profile__course-mark">{{ curso()?.codigo_curso || 'A' }}</span>
             <div>
               <strong>{{ p.curso_actual.nombre_curso }}</strong>
               <p class="muted small">{{ p.curso_actual.codigo_curso }} · {{ p.curso_actual.anio_academico }} · {{ p.curso_actual.rol }}</p>

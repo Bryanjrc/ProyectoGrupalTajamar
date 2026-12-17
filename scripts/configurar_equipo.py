@@ -1,4 +1,4 @@
-"""Primera instalación de un cliente de CampusFlow con la base compartida."""
+"""Primera instalación de un cliente de Atajar con la base compartida."""
 import os
 import secrets
 import sys
@@ -22,7 +22,7 @@ def main() -> None:
     if not archivo.exists():
         if not sys.stdin.isatty():
             raise SystemExit("Abre instalar.bat en una ventana interactiva para introducir tus datos.")
-        print("Usa tu usuario SQL de CampusFlow, no tu correo de Tajamar.")
+        print("Usa tu usuario SQL de Atajar, no tu correo de Tajamar.")
         usuario = input("Usuario SQL: ").strip()
         if not usuario:
             raise SystemExit("Falta el usuario SQL.")

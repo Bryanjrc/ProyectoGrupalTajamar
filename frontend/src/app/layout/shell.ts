@@ -30,7 +30,7 @@ export class Shell {
   readonly inicialesUsuario = computed(() => {
     const p = this.perfil();
     if (p?.alumno) return iniciales(p.alumno.nombre, p.alumno.apellidos);
-    return 'CF';
+    return 'A';
   });
 
   constructor() {

@@ -25,7 +25,7 @@ def test_frontend_distingue_rutas_de_recursos_y_api(client, tmp_path, monkeypatc
 
 def _evento_hackathon():
     return {
-        "titulo": "Hackathon CampusFlow",
+        "titulo": "Hackathon Atajar",
         "descripcion": "Evento de integración",
         "tipo_evento": "HACKATHON",
         "id_etiqueta": 2,
@@ -96,7 +96,7 @@ def test_me_incluye_trayecto_activo_y_grupos_de_hackathon(client, usuario):
     resumen_grupo = perfil_ana["grupos_hackathon_activos"][0]
     assert resumen_grupo["id_grupo"] == grupo["id_grupo"]
     assert resumen_grupo["nombre_grupo"] == "Equipo Azul"
-    assert resumen_grupo["nombre_evento"] == "Hackathon CampusFlow"
+    assert resumen_grupo["nombre_evento"] == "Hackathon Atajar"
     assert resumen_grupo["plazas_ocupadas"] == 2
     assert resumen_grupo["grupo_completo"] is False
 

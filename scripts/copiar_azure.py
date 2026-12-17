@@ -1,4 +1,4 @@
-"""Copia inicial de una base local de CampusFlow a Azure SQL sin sobrescribir datos."""
+"""Copia inicial de una base local de Atajar a Azure SQL sin sobrescribir datos."""
 import argparse
 import os
 
@@ -63,7 +63,7 @@ def copiar(base: str, aplicar: bool) -> None:
             "vw_trayectos_estado", "vw_grupos_hackathon", "tr_miembros_cupo", "tr_pasajeros_cupo"
         ))
         if objetos & reservados:
-            raise RuntimeError("Ya existen objetos de CampusFlow en el destino. No se sobrescriben.")
+            raise RuntimeError("Ya existen objetos de Atajar en el destino. No se sobrescriben.")
         ejecutar_sql(destino, "01_schema_sqlserver.sql")
         for tabla in tablas:
             print(tabla.fullname, copiar_tabla(origen, destino, tabla))

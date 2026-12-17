@@ -1,4 +1,4 @@
-"""Comparte la web de CampusFlow mediante Tailscale Serve mientras la consola esté abierta."""
+"""Comparte la web de Atajar mediante Tailscale Serve mientras la consola esté abierta."""
 import json
 import os
 import shutil
@@ -43,7 +43,7 @@ def main() -> int:
             )
             for _ in range(30):
                 if api.poll() is not None:
-                    sys.exit("No se pudo iniciar CampusFlow. Revisa SQL Server y el puerto 8000.")
+                    sys.exit("No se pudo iniciar Atajar. Revisa SQL Server y el puerto 8000.")
                 if disponible():
                     break
                 time.sleep(0.5)

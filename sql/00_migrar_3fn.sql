@@ -1,4 +1,4 @@
--- Solo para el esquema anterior de CampusFlow. Ejecutar mediante scripts/migrar_3fn.py
+-- Solo para el esquema anterior de Atajar. Ejecutar mediante scripts/migrar_3fn.py
 -- que incluye 01_schema_sqlserver.sql y las verificaciones en la misma transacción.
 IF @@TRANCOUNT = 0 THROW 51000, 'Se requiere una transacción externa', 1;
 IF EXISTS (SELECT IdAlumno FROM dbo.CURSOSUSUARIOSTAJAMAR WHERE Activo=1

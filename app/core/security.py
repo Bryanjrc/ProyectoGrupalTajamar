@@ -1,4 +1,4 @@
-"""Gestión del JWT propio de CampusFlow y dependencia de sesión."""
+"""Gestión del JWT propio de Atajar y dependencia de sesión."""
 
 from datetime import datetime, timedelta, timezone
 from typing import Optional

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     )
 
     # Aplicación
-    app_name: str = "Tajamar CampusFlow API"
+    app_name: str = "Atajar API"
     app_version: str = "1.0.0"
     environment: str = "development"
     api_v1_prefix: str = "/api/v1"
@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     external_sync_password: str = Field(default="", repr=False)
     external_sync_enabled: bool = False
 
-    # JWT propio de CampusFlow
+    # JWT propio de Atajar
     jwt_secret: str = Field(min_length=32, repr=False)
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = Field(default=480, gt=0)

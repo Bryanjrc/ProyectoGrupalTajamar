@@ -27,7 +27,7 @@ popd
 echo [4/4] Comprobando Azure SQL...
 ".venv\Scripts\python.exe" -m scripts.configurar_equipo
 if errorlevel 1 goto error
-echo Listo. Abre iniciar.bat para usar CampusFlow.
+echo Listo. Abre iniciar.bat para usar Atajar.
 pause
 exit /b 0
 

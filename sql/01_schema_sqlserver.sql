@@ -1,5 +1,5 @@
 /* ============================================================================
-   Tajamar CampusFlow - Esquema SQL Server 3FN
+   Atajar - Esquema SQL Server 3FN
    Ejecutar sobre una base de datos vacía (TajamarCampusFlow).
    Los nombres coinciden con app/db/models.py (punto único de ajuste).
    ============================================================================ */

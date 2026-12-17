@@ -59,7 +59,7 @@ class SeleccionarCursoResponse(BaseModel):
 
 
 class TokenPayload(BaseModel):
-    """Claims del JWT propio de CampusFlow."""
+    """Claims del JWT propio de Atajar."""
 
     sub: str
     id_alumno: int

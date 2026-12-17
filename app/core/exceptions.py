@@ -1,4 +1,4 @@
-"""Excepciones de negocio de CampusFlow.
+"""Excepciones de negocio de Atajar.
 
 Todas heredan de HTTPException para que FastAPI las transforme automáticamente
 en respuestas JSON con el código HTTP estandarizado del contrato de la API.
@@ -9,7 +9,7 @@ from typing import Optional
 from fastapi import HTTPException
 
 
-class CampusFlowError(HTTPException):
+class AtajarError(HTTPException):
     """Error base de negocio."""
 
     status_code = 400
@@ -18,28 +18,28 @@ class CampusFlowError(HTTPException):
         super().__init__(status_code=self.status_code, detail=detail, headers=headers)
 
 
-class BadRequestError(CampusFlowError):
+class BadRequestError(AtajarError):
     status_code = 400
 
 
-class UnauthorizedError(CampusFlowError):
+class UnauthorizedError(AtajarError):
     status_code = 401
 
     def __init__(self, detail: str, headers: Optional[dict] = None):
         super().__init__(detail, headers or {"WWW-Authenticate": "Bearer"})
 
 
-class ForbiddenError(CampusFlowError):
+class ForbiddenError(AtajarError):
     status_code = 403
 
 
-class NotFoundError(CampusFlowError):
+class NotFoundError(AtajarError):
     status_code = 404
 
 
-class ConflictError(CampusFlowError):
+class ConflictError(AtajarError):
     status_code = 409
 
 
-class BadGatewayError(CampusFlowError):
+class BadGatewayError(AtajarError):
     status_code = 502

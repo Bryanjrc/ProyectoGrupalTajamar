@@ -210,7 +210,7 @@ def test_login_usuario_no_dado_de_alta(client, auth_ok):
     auth_ok()
     respuesta = _login(client, "desconocido@tajamar365.com")
     assert respuesta.status_code == 403
-    assert "USUARIOSTAJAMAR" in respuesta.json()["detail"]
+    assert "no está dado de alta en Atajar" in respuesta.json()["detail"]
 
 
 def test_login_usuario_sin_cursos(client, auth_ok):

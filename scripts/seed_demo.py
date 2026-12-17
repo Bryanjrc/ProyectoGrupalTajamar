@@ -177,12 +177,21 @@ def main() -> None:
 
         # Hackathon de ejemplo
         hackathon = db.scalar(
-            select(Evento).where(Evento.titulo == "Hackathon CampusFlow")
+            select(Evento).where(Evento.titulo == "Hackathon Atajar")
         )
+        if hackathon is None:
+            # Reutilizar la demo anterior sin duplicar grupos ni inscripciones.
+            hackathon = db.scalar(select(Evento).where(
+                Evento.titulo == "Hackathon CampusFlow",
+                Evento.creado_por_id_curso_tajamar == demo.id_cursos_tajamar,
+                Evento.tipo_evento == TipoEvento.HACKATHON,
+            ))
+            if hackathon is not None:
+                hackathon.titulo = "Hackathon Atajar"
         if hackathon is None:
             inicio = datetime.combine(date.today() + timedelta(days=7), time(9, 0))
             hackathon = Evento(
-                titulo="Hackathon CampusFlow",
+                titulo="Hackathon Atajar",
                 descripcion="48 horas para construir la mejor solución de movilidad.",
                 tipo_evento=TipoEvento.HACKATHON,
                 id_etiqueta=etiqueta_fullstack.id_etiqueta,

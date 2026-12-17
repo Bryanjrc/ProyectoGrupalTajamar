@@ -1,4 +1,4 @@
-"""Instancia FastAPI de Tajamar CampusFlow."""
+"""Instancia FastAPI de Atajar."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -13,7 +13,7 @@ from app.core.config import PROJECT_ROOT, settings
 from app.db.seed import crear_tablas, seed_catalogos
 from app.db.session import SessionLocal, engine
 
-logger = logging.getLogger("tajamar_campusflow")
+logger = logging.getLogger("atajar")
 
 
 @asynccontextmanager
@@ -34,7 +34,7 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "API backend de Tajamar CampusFlow: movilidad compartida (carpooling) "
+        "API de Atajar: movilidad compartida (carpooling) "
         "y calendario académico (conferencias y hackathons)."
     ),
     lifespan=lifespan,

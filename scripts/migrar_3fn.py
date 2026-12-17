@@ -1,4 +1,4 @@
-"""Migración transaccional del esquema de CampusFlow. Requiere copia de seguridad previa."""
+"""Migración transaccional del esquema de Atajar. Requiere copia de seguridad previa."""
 import argparse
 
 from app.db.ddl import ejecutar_sql

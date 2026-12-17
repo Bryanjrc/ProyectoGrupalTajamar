@@ -58,8 +58,8 @@ def crear_cliente_externo() -> httpx.AsyncClient:
 async def autenticar_externo(user_name: str, password: str) -> ExternalAuthOut:
     """Valida las credenciales contra la API externa del centro.
 
-    - 400/401 externos -> 401 CampusFlow.
-    - timeout, error de red, 5xx o respuesta malformada -> 502 CampusFlow.
+    - 400/401 externos -> 401 Atajar.
+    - timeout, error de red, 5xx o respuesta malformada -> 502 Atajar.
     """
     try:
         async with crear_cliente_externo() as client:
@@ -402,7 +402,7 @@ async def login(db: Session, datos: LoginRequest) -> LoginResponse:
     )
     if alumno is None:
         raise ForbiddenError(
-            "El usuario no está dado de alta en CampusFlow (USUARIOSTAJAMAR). "
+            "El usuario no está dado de alta en Atajar. "
             "Contacta con la administración del centro."
         )
 
@@ -523,7 +523,7 @@ def _resumen_grupos(db: Session, sesion: TokenPayload) -> List[GrupoActivoResume
 def obtener_me(db: Session, sesion: TokenPayload) -> MeResponse:
     alumno = db.get(Alumno, sesion.id_alumno)
     if alumno is None or not alumno.activo:
-        raise ForbiddenError("El alumno de la sesión no está activo en CampusFlow.")
+        raise ForbiddenError("El alumno de la sesión no está activo en Atajar.")
 
     cursos = _obtener_cursos(db, alumno.id_alumno)
     actual = next(

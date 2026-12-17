@@ -32,7 +32,7 @@ export class Perfil {
 
   readonly iniciales = computed(() => {
     const p = this.perfil();
-    return p?.alumno ? iniciales(p.alumno.nombre, p.alumno.apellidos) : 'CF';
+    return p?.alumno ? iniciales(p.alumno.nombre, p.alumno.apellidos) : 'A';
   });
 
   readonly color = computed(() => colorAvatar(this.auth.idCursoTajamar()));

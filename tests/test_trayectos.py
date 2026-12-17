@@ -216,7 +216,7 @@ def test_trayecto_asociado_a_evento(client, usuario):
     evento = client.post(
         "/api/v1/eventos",
         json={
-            "titulo": "Hackathon CampusFlow",
+            "titulo": "Hackathon Atajar",
             "descripcion": "Evento de prueba",
             "tipo_evento": "HACKATHON",
             "id_etiqueta": 2,
@@ -252,7 +252,7 @@ def test_trayecto_asociado_a_evento(client, usuario):
     datos = respuesta.json()
     assert datos["tipo_trayecto"] == "EVENTO"
     assert datos["id_evento"] == evento["id_evento"]
-    assert datos["titulo_evento"] == "Hackathon CampusFlow"
+    assert datos["titulo_evento"] == "Hackathon Atajar"
     assert datos["fecha_hora_regreso"] == "2099-12-21T23:00:00"
     assert datos["dias_recurrencia"] == []
 
@@ -262,7 +262,7 @@ def test_trayecto_asociado_a_evento(client, usuario):
         headers=externo["headers"],
     ).json()
     assert [t["id_trayecto"] for t in filtrados] == [datos["id_trayecto"]]
-    assert filtrados[0]["titulo_evento"] == "Hackathon CampusFlow"
+    assert filtrados[0]["titulo_evento"] == "Hackathon Atajar"
 
     otro_evento = client.get(
         "/api/v1/trayectos", params={"id_evento": 99999}, headers=externo["headers"]
