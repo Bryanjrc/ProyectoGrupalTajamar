@@ -52,12 +52,24 @@ def test_etiquetas_comunes_al_cambiar_de_curso(client, usuario):
     url = "/api/v1/eventos/etiquetas"
     etiquetas = client.get(url, headers=segunda["headers"]).json()
     assert {e["nombre_etiqueta"] for e in etiquetas} == {
-        "FullStack", "IA & Big Data", "Multi Cloud", "Ciberseguridad"
+        "FullStack", "IA & Big Data", "Multi Cloud", "Ciberseguridad", "General"
     }
     assert client.get(url, headers=primera["headers"]).json() == etiquetas
     etiqueta = etiquetas[0]["id_etiqueta"]
     assert _crear_evento(client, primera["headers"], id_etiqueta=etiqueta).status_code == 201
     assert _crear_evento(client, otro["headers"], id_etiqueta=etiqueta).status_code == 201
+
+
+def test_evento_general_admite_alumnos_de_otro_curso(client, usuario):
+    autor = usuario("autor@tajamar365.com", cursos=["IA"])["headers"]
+    otro = usuario("otro@tajamar365.com", cursos=["CLOUD"])["headers"]
+    etiquetas = client.get("/api/v1/eventos/etiquetas", headers=autor).json()
+    general = next(e["id_etiqueta"] for e in etiquetas if e["nombre_etiqueta"] == "General")
+    evento = _crear_evento(client, autor, id_etiqueta=general).json()
+    listado = client.get("/api/v1/eventos", headers=otro, params={"id_etiqueta": general}).json()
+    assert listado[0]["id_evento"] == evento["id_evento"]
+    alta = client.post(f"/api/v1/eventos/{evento['id_evento']}/inscribirse", headers=otro)
+    assert alta.is_success and alta.json()["usuario_inscrito"]
 
 
 def test_calendario_filtros_y_validaciones(client, usuario):
@@ -69,7 +81,7 @@ def test_calendario_filtros_y_validaciones(client, usuario):
     etiquetas = client.get("/api/v1/eventos/etiquetas", headers=asistente["headers"])
     assert etiquetas.status_code == 200
     nombres = [e["nombre_etiqueta"] for e in etiquetas.json()]
-    assert "FullStack" in nombres and "General" not in nombres
+    assert "FullStack" in nombres and "General" in nombres
 
     conferencia = _crear_evento(client, organizador["headers"], id_etiqueta=etiquetas.json()[0]["id_etiqueta"])
     assert conferencia.status_code == 201, conferencia.text

@@ -14,6 +14,7 @@ ETIQUETAS_INICIALES = [
     {"nombre_etiqueta": "IA & Big Data"},
     {"nombre_etiqueta": "Multi Cloud"},
     {"nombre_etiqueta": "Ciberseguridad"},
+    {"nombre_etiqueta": "General"},
 ]
 
 # Coordenadas aproximadas (OpenStreetMap) de puntos habituales en Madrid.

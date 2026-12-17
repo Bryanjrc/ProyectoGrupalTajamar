@@ -7,7 +7,7 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
 INSERT INTO dbo.ETIQUETAS_GRUPO (NombreEtiqueta)
-SELECT nombre FROM (VALUES (N'FullStack'), (N'IA & Big Data'), (N'Multi Cloud'), (N'Ciberseguridad')) AS areas(nombre)
+SELECT nombre FROM (VALUES (N'FullStack'), (N'IA & Big Data'), (N'Multi Cloud'), (N'Ciberseguridad'), (N'General')) AS areas(nombre)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.ETIQUETAS_GRUPO WHERE NombreEtiqueta = nombre);
 
 IF NOT EXISTS (SELECT 1 FROM dbo.UBICACIONES WHERE PlaceIdGoogle = N'tajamar-sede')

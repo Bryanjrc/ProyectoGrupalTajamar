@@ -329,6 +329,8 @@ creación retiradas, los colores y las marcas anteriores solo quedan en la copia
 Para actualizar una base anterior a las rutinas sin fecha, ejecuta una sola vez
 [`sql/03_rutinas_y_etiquetas.sql`](sql/03_rutinas_y_etiquetas.sql) antes de arrancar la nueva versión.
 Conserva las horas habituales y mueve los eventos de DAM y General a FullStack.
+Después de esa migración, ejecuta `sql/02_seed_catalogos.sql` para añadir de nuevo
+la etiqueta General para eventos de todos los cursos sin modificar eventos anteriores.
 La base compartida `AZURETAJAMAR` ya está actualizada.
 
 ### Instalación nueva
@@ -412,7 +414,7 @@ siempre se toma del JWT validado.
 | Método | Ruta | Descripción |
 | :--- | :--- | :--- |
 | `GET` | `/eventos` | Lista activa; filtros `q`, `tipo_evento`, `id_etiqueta`, `fecha_desde`, `fecha_hasta`, `mes=YYYY-MM` |
-| `GET` | `/eventos/etiquetas` | FullStack, IA & Big Data, Multi Cloud y Ciberseguridad |
+| `GET` | `/eventos/etiquetas` | FullStack, IA & Big Data, Multi Cloud, Ciberseguridad y General (todos los cursos) |
 | `POST` | `/eventos` | Crea `CONFERENCIA` o `HACKATHON` (201) |
 | `GET` | `/eventos/{id_evento}` | Detalle con reglas de privacidad |
 | `PUT` | `/eventos/{id_evento}` | El creador, desde el curso de publicación, puede editar un evento activo. Mismos campos que al crear; el tipo se conserva. |

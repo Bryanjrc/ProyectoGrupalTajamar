@@ -43,7 +43,7 @@ def test_catalogo_completo_y_roles(client, db_session, mock_external_auth):
     assert (curso["nombre_curso"], curso["rol"]) == ("Sistemas", "PROFESOR")
     headers = {"Authorization": f"Bearer {login['access_token']}"}
     etiquetas = client.get("/api/v1/eventos/etiquetas", headers=headers).json()
-    assert len(etiquetas) == 4 and all(e["id_curso"] is None for e in etiquetas)
+    assert len(etiquetas) == 5 and all(e["id_curso"] is None for e in etiquetas)
     cursos[0]["activo"] = False
     cursos[1].update(activo=True, nombre="Big Data")
     altas = asyncio.run(sincronizar_todos_usuarios_externos(db_session, "mock"))

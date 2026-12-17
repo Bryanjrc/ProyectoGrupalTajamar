@@ -246,7 +246,7 @@ def _aplicar_datos(db: Session, evento: Evento, datos: EventoCreate) -> None:
 
     etiqueta = db.scalar(_etiquetas_permitidas().where(EtiquetaGrupo.id_etiqueta == datos.id_etiqueta))
     if etiqueta is None:
-        raise BadRequestError("Elige una de las cuatro etiquetas de eventos.")
+        raise BadRequestError("Elige una etiqueta de evento válida.")
 
     titulo = datos.titulo.strip()
     if not titulo:
