@@ -5,7 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { extraerMensajeError, claveMes, nombreMes, sumarMeses, isoDiaLocal, desdeInputDatetimeLocal } from '../../core/format';
 import { Etiqueta, Evento, EventoCreate, TipoEvento } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventoDetalle } from './evento-detalle';
 import { formatRango } from '../../core/format';
 import { Icon } from '../../shared/icon';
@@ -20,10 +20,13 @@ import { Icon } from '../../shared/icon';
 export class EventosLista {
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly cargando = signal(true);
-  readonly creando = signal(false);
-  readonly modalCrear = signal(false);
+  readonly guardando = signal(false);
+  readonly modalAbierto = signal(false);
+  readonly editando = signal<Evento | null>(null);
   readonly error = signal<string | null>(null);
   readonly eventos = signal<Evento[]>([]);
   readonly etiquetas = signal<Etiqueta[]>([]);
@@ -80,6 +83,22 @@ export class EventosLista {
     this.eventos.update(lista => lista.map(e => e.id_evento === evento.id_evento ? evento : e));
   }
 
+  quitarEvento(id: number) {
+    this.eventos.update(lista => lista.filter(e => e.id_evento !== id));
+    this.seleccionado.set(null);
+  }
+
+  abrirEditar(e: Evento) {
+    if (!e.puede_gestionar) return;
+    this.editando.set(e);
+    this.form.set({
+      titulo: e.titulo, descripcion: e.descripcion, ubicacion: e.ubicacion,
+      tipo_evento: e.tipo_evento, id_etiqueta: e.id_etiqueta,
+      fecha_inicio: e.fecha_inicio, fecha_fin: e.fecha_fin,
+    });
+    this.modalAbierto.set(true);
+  }
+
   seleccionar(id: number, panel: HTMLElement) {
     this.seleccionado.set(id);
     if (window.innerWidth < 1280) requestAnimationFrame(() => panel.scrollIntoView({behavior: 'smooth'}));
@@ -100,6 +119,18 @@ export class EventosLista {
       ]);
       this.eventos.set(eventos);
       this.etiquetas.set(etiquetas);
+      const id = this.route.snapshot.queryParamMap.get('editar');
+      if (id) {
+        const evento = eventos.find(e => e.id_evento === Number(id));
+        if (evento?.puede_gestionar) {
+          this.mes.set(evento.fecha_inicio.slice(0, 7));
+          this.seleccionado.set(evento.id_evento);
+          this.abrirEditar(evento);
+        } else {
+          this.toast.error('No puedes editar este evento.');
+          void this.router.navigate(['/eventos'], { replaceUrl: true });
+        }
+      }
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -131,21 +162,28 @@ export class EventosLista {
       fecha_fin: valorFin,
       ubicacion: '',
     });
-    this.modalCrear.set(true);
+    this.editando.set(null);
+    this.modalAbierto.set(true);
   }
 
-  cerrarCrear(): void {
-    if (!this.creando()) this.modalCrear.set(false);
+  cerrarFormulario(): void {
+    if (this.guardando()) return;
+    this.modalAbierto.set(false);
+    const original = this.editando();
+    if (original && this.route.snapshot.queryParamMap.has('editar')) {
+      void this.router.navigate(['/eventos', original.id_evento], { replaceUrl: true });
+    }
   }
 
-  async crearEvento(): Promise<void> {
-    if (this.creando()) return;
+  async guardarEvento(): Promise<void> {
+    if (this.guardando()) return;
+    const original = this.editando();
     const f = this.form();
     if (!f.titulo.trim() || !f.fecha_inicio || !f.fecha_fin) {
       this.toast.error('Completa título y fechas del evento');
       return;
     }
-    if (f.fecha_inicio.slice(0, 10) < isoDiaLocal(new Date())) {
+    if (f.fecha_inicio !== original?.fecha_inicio && f.fecha_inicio.slice(0, 10) < isoDiaLocal(new Date())) {
       this.toast.error('La fecha de inicio no puede ser anterior a hoy');
       return;
     }
@@ -153,30 +191,33 @@ export class EventosLista {
       this.toast.error('La fecha final debe ser posterior a la inicial');
       return;
     }
-    this.creando.set(true);
+    this.guardando.set(true);
     try {
-      const nuevo = await firstValueFrom(
-        this.api.crearEvento({
-          ...f,
-          titulo: f.titulo.trim(),
-          descripcion: f.descripcion?.trim() || null,
-          ubicacion: f.ubicacion?.trim() || null,
-          fecha_inicio: desdeInputDatetimeLocal(f.fecha_inicio),
-          fecha_fin: desdeInputDatetimeLocal(f.fecha_fin),
-        }),
-      );
-      this.toast.ok('Evento creado correctamente');
-      this.modalCrear.set(false);
+      const datos = {
+        ...f,
+        titulo: f.titulo.trim(),
+        descripcion: f.descripcion?.trim() || null,
+        ubicacion: f.ubicacion?.trim() || null,
+        fecha_inicio: desdeInputDatetimeLocal(f.fecha_inicio),
+        fecha_fin: desdeInputDatetimeLocal(f.fecha_fin),
+      };
+      const nuevo = await firstValueFrom(original
+        ? this.api.editarEvento(original.id_evento, datos)
+        : this.api.crearEvento(datos));
+      this.toast.ok(original ? 'Cambios guardados' : 'Evento creado correctamente');
+      this.guardando.set(false);
+      this.cerrarFormulario();
       this.busqueda.set('');
       this.tipoFiltro.set('');
       this.etiquetaFiltro.set(null);
       this.mes.set(f.fecha_inicio.slice(0, 7));
       this.seleccionado.set(nuevo.id_evento);
-      await this.cargarInicial();
+      this.eventos.update(lista => [...lista.filter(e => e.id_evento !== nuevo.id_evento), nuevo]
+        .sort((a, b) => a.fecha_inicio.localeCompare(b.fecha_inicio) || a.id_evento - b.id_evento));
     } catch (err) {
       this.toast.error(extraerMensajeError(err));
     } finally {
-      this.creando.set(false);
+      this.guardando.set(false);
     }
   }
 

@@ -6,6 +6,14 @@
   overflow: hidden;
 }
 
+.ed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ed-actions .btn--ghost { color: var(--red); }
+dialog.modal { border: 0; padding: 0; width: min(440px, 92vw); overflow: auto; }
+dialog::backdrop { background: #10141366; }
+dialog p { overflow-wrap: anywhere; }
+dialog .alert { margin-top: 12px; }
+dialog .modal__foot { flex-wrap: wrap; }
+
 .ed-hero {
   padding: 28px 30px 24px;
   background: var(--surface-2);

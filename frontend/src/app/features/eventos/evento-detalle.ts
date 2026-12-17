@@ -1,5 +1,5 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -17,13 +17,15 @@ import { Icon } from '../../shared/icon';
 })
 export class EventoDetalle {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(ApiService);
   private readonly toast = inject(ToastService);
 
   readonly cargando = signal(true);
   readonly actuando = signal(false);
   readonly error = signal<string | null>(null);
-  readonly evento = signal<Evento | null>(null);
+  readonly inicial = input<Evento>();
+  readonly evento = linkedSignal(() => this.inicial() ?? null);
   readonly modalGrupo = signal(false);
   readonly nombreGrupo = signal('');
 
@@ -39,8 +41,32 @@ export class EventoDetalle {
   readonly nombreCompleto = nombreCompleto;
   readonly colorAvatar = colorAvatar;
 
-  readonly inicial = input<Evento>();
   readonly actualizado = output<Evento>();
+  readonly editar = output<Evento>();
+  readonly eliminado = output<number>();
+  readonly errorEliminar = signal('');
+
+  abrirEdicion(e: Evento) {
+    if (this.inicial()) this.editar.emit(e);
+    else void this.router.navigate(['/eventos'], { queryParams: { editar: e.id_evento } });
+  }
+
+  async eliminar(dialogo: HTMLDialogElement) {
+    const e = this.evento();
+    if (!e?.puede_gestionar || this.actuando()) return;
+    this.actuando.set(true);
+    try {
+      await firstValueFrom(this.api.eliminarEvento(e.id_evento));
+      dialogo.close();
+      this.toast.ok('Evento eliminado');
+      if (this.inicial()) this.eliminado.emit(e.id_evento);
+      else await this.router.navigate(['/eventos'], { replaceUrl: true });
+    } catch (err) {
+      this.errorEliminar.set(extraerMensajeError(err));
+    } finally {
+      this.actuando.set(false);
+    }
+  }
 
   private actualizar(evento: Evento) {
     this.evento.set(evento);
@@ -48,9 +74,7 @@ export class EventoDetalle {
   }
 
   ngOnInit() {
-    const seleccionado = this.inicial();
-    if (seleccionado) {
-      this.evento.set(seleccionado);
+    if (this.inicial()) {
       this.cargando.set(false);
       return;
     }

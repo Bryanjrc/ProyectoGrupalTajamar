@@ -97,6 +97,7 @@ export interface GrupoHackathon {
 }
 
 export interface Evento {
+  puede_gestionar: boolean;
   id_evento: number;
   titulo: string;
   descripcion?: string | null;

@@ -21,6 +21,23 @@
         </div>
         <h1>{{ e.titulo }}</h1>
         @if (e.descripcion) { <p>{{ e.descripcion }}</p> }
+        @if (e.puede_gestionar) {
+          <div class="ed-actions">
+            <button type="button" class="btn btn--secondary btn--sm" [disabled]="actuando()" (click)="abrirEdicion(e)">Editar evento</button>
+            <button type="button" class="btn btn--ghost btn--sm" [disabled]="actuando()" (click)="errorEliminar.set(''); confirmar.showModal()">Eliminar</button>
+          </div>
+          <dialog #confirmar class="modal" aria-labelledby="eliminar-titulo" (cancel)="actuando() && $event.preventDefault()">
+            <header class="modal__head"><h2 id="eliminar-titulo">¿Eliminar evento?</h2></header>
+            <div class="modal__body">
+              <p>«{{ e.titulo }}» desaparecerá del calendario de todos los participantes. Esta acción no se puede deshacer desde Atajar.</p>
+              @if (errorEliminar()) { <div class="alert alert--error" role="alert">{{ errorEliminar() }}</div> }
+            </div>
+            <footer class="modal__foot">
+              <button type="button" class="btn btn--secondary" autofocus [disabled]="actuando()" (click)="confirmar.close()">Cancelar</button>
+              <button type="button" class="btn btn--danger" [disabled]="actuando()" (click)="eliminar(confirmar)">{{ actuando() ? 'Eliminando…' : 'Eliminar evento' }}</button>
+            </footer>
+          </dialog>
+        }
       </header>
 
       <div class="ed-body">

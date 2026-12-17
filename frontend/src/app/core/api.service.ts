@@ -67,6 +67,14 @@ export class ApiService {
     return this.http.post<Evento>(`${this.base}/eventos`, payload);
   }
 
+  editarEvento(id: number, datos: EventoCreate): Observable<Evento> {
+    return this.http.put<Evento>(`${this.base}/eventos/${id}`, datos);
+  }
+
+  eliminarEvento(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/eventos/${id}`);
+  }
+
   inscribirseConferencia(idEvento: number): Observable<Evento> {
     return this.http.post<Evento>(`${this.base}/eventos/${idEvento}/inscribirse`, {});
   }
