@@ -53,12 +53,13 @@ export class Login {
   async enviar(): Promise<void> {
     if (this.cargando()) return;
     this.error.set(null);
-    const email = this.email().trim();
+    const usuario = this.email().trim();
     const password = this.password();
-    if (!email || !password) {
+    if (!usuario || !password) {
       this.error.set('Introduce tu correo institucional y tu contraseña.');
       return;
     }
+    const email = usuario.includes('@') ? usuario : `${usuario}@tajamar365.com`;
     this.cargando.set(true);
     try {
       const res = await this.auth.login(email, password, this.recordar);
