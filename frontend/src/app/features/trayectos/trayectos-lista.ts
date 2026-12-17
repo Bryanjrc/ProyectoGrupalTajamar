@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { AuthService } from '../../core/auth.service';
 import { extraerMensajeError, desdeInputDatetimeLocal, etiquetaCorta, formatFechaHora, diasResumen, nombreCompleto, isoDiaLocal, TIPO_TRAYECTO_LABEL } from '../../core/format';
 import { Evento, TipoTrayecto, Modalidad, TrayectoCreate, TrayectoPublico, TrayectoDetalleMiembro, Ubicacion, UbicacionCreate } from '../../core/models';
 import { ToastService } from '../../core/toast.service';
@@ -20,7 +20,6 @@ import { Icon } from '../../shared/icon';
 })
 export class TrayectosLista {
   private readonly api = inject(ApiService);
-  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   readonly cargando = signal(true);
@@ -101,10 +100,10 @@ export class TrayectosLista {
     this.error.set(null);
     try {
       const [tablon, frecuentes, eventos, mios] = await Promise.all([
-        this.api.getTrayectos().toPromise().then((x) => x ?? []),
-        this.api.getUbicacionesFrecuentes().toPromise().then((x) => x ?? []),
-        this.api.getEventos().toPromise().then((x) => x ?? []),
-        this.api.getMisTrayectos().toPromise().then((x) => x ?? []),
+        firstValueFrom(this.api.getTrayectos()),
+        firstValueFrom(this.api.getUbicacionesFrecuentes()),
+        firstValueFrom(this.api.getEventos()),
+        firstValueFrom(this.api.getMisTrayectos()),
       ]);
       this.tablon.set(tablon);
       this.frecuentes.set(frecuentes);
@@ -184,8 +183,8 @@ export class TrayectosLista {
     };
     this.creando.set(true);
     try {
-      const nuevo = await this.api.crearTrayecto(payload).toPromise();
-      this.seleccionado.set(nuevo?.id_trayecto ?? null);
+      const nuevo = await firstValueFrom(this.api.crearTrayecto(payload));
+      this.seleccionado.set(nuevo.id_trayecto);
       this.busqueda.set('');
       this.tipoFiltro.set('');
       this.gastosFiltro.set(null);

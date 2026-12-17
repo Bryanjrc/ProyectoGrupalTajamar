@@ -23,7 +23,7 @@ function aParams(valores: Record<string, unknown>): HttpParams {
   let params = new HttpParams();
   for (const [clave, valor] of Object.entries(valores)) {
     if (valor === null || valor === undefined || valor === '') continue;
-    params = params.set(clave, typeof valor === 'boolean' ? String(valor) : String(valor));
+    params = params.set(clave, String(valor));
   }
   return params;
 }

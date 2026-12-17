@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { extraerMensajeError, claveMes, nombreMes, sumarMeses, isoDiaLocal, desdeInputDatetimeLocal } from '../../core/format';
 import { Etiqueta, Evento, EventoCreate, TipoEvento } from '../../core/models';
@@ -94,8 +95,8 @@ export class EventosLista {
     this.error.set(null);
     try {
       const [eventos, etiquetas] = await Promise.all([
-        this.api.getEventos().toPromise().then((x) => x ?? []),
-        this.api.getEtiquetas().toPromise().then((x) => x ?? []),
+        firstValueFrom(this.api.getEventos()),
+        firstValueFrom(this.api.getEtiquetas()),
       ]);
       this.eventos.set(eventos);
       this.etiquetas.set(etiquetas);
@@ -154,23 +155,23 @@ export class EventosLista {
     }
     this.creando.set(true);
     try {
-      const nuevo = await this.api
-        .crearEvento({
+      const nuevo = await firstValueFrom(
+        this.api.crearEvento({
           ...f,
           titulo: f.titulo.trim(),
           descripcion: f.descripcion?.trim() || null,
           ubicacion: f.ubicacion?.trim() || null,
           fecha_inicio: desdeInputDatetimeLocal(f.fecha_inicio),
           fecha_fin: desdeInputDatetimeLocal(f.fecha_fin),
-        })
-        .toPromise();
+        }),
+      );
       this.toast.ok('Evento creado correctamente');
       this.modalCrear.set(false);
       this.busqueda.set('');
       this.tipoFiltro.set('');
       this.etiquetaFiltro.set(null);
       this.mes.set(f.fecha_inicio.slice(0, 7));
-      this.seleccionado.set(nuevo?.id_evento ?? null);
+      this.seleccionado.set(nuevo.id_evento);
       await this.cargarInicial();
     } catch (err) {
       this.toast.error(extraerMensajeError(err));

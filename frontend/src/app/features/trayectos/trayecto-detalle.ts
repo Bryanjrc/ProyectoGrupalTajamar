@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { extraerMensajeError, formatFechaHora, MODALIDAD_LABEL, TIPO_TRAYECTO_LABEL, diasResumen, colorAvatar, iniciales, nombreCompleto } from '../../core/format';
@@ -46,8 +47,8 @@ export class TrayectoDetalle {
   readonly esPasajero = computed(() => this.detalle()?.usuario_unido ?? false);
 
   readonly formatFechaHora = formatFechaHora;
-  readonly modalidadLabel = (value: any) => MODALIDAD_LABEL[value as keyof typeof MODALIDAD_LABEL];
-  readonly tipoLabel = (value: any) => TIPO_TRAYECTO_LABEL[value as keyof typeof TIPO_TRAYECTO_LABEL];
+  readonly modalidadLabel = (value: keyof typeof MODALIDAD_LABEL) => MODALIDAD_LABEL[value];
+  readonly tipoLabel = (value: keyof typeof TIPO_TRAYECTO_LABEL) => TIPO_TRAYECTO_LABEL[value];
   readonly diasResumen = diasResumen;
   readonly colorAvatar = colorAvatar;
   readonly iniciales = iniciales;
@@ -72,7 +73,7 @@ export class TrayectoDetalle {
     this.cargando.set(true);
     this.error.set(null);
     try {
-      this.trayecto.set(await this.api.getTrayecto(id).toPromise() ?? null);
+      this.trayecto.set(await firstValueFrom(this.api.getTrayecto(id)));
     } catch (err) {
       this.error.set(extraerMensajeError(err));
     } finally {
@@ -85,7 +86,7 @@ export class TrayectoDetalle {
     if (!t || this.actuando()) return;
     this.actuando.set(true);
     try {
-      this.trayecto.set(await this.api.unirseTrayecto(t.id_trayecto).toPromise() ?? t);
+      this.trayecto.set(await firstValueFrom(this.api.unirseTrayecto(t.id_trayecto)));
       this.toast.ok('Te has unido al trayecto');
       this.actualizado.emit();
     } catch (err) {
@@ -100,8 +101,7 @@ export class TrayectoDetalle {
     if (!t || this.actuando()) return;
     this.actuando.set(true);
     try {
-      await this.api.salirTrayecto(t.id_trayecto).toPromise();
-      await this.cargar(t.id_trayecto);
+      this.trayecto.set(await firstValueFrom(this.api.salirTrayecto(t.id_trayecto)));
       this.toast.ok('Has salido del trayecto');
       this.actualizado.emit();
     } catch (err) {
@@ -116,7 +116,7 @@ export class TrayectoDetalle {
     if (!t || this.actuando()) return;
     this.actuando.set(true);
     try {
-      this.trayecto.set(await this.api.cancelarTrayecto(t.id_trayecto).toPromise() ?? t);
+      this.trayecto.set(await firstValueFrom(this.api.cancelarTrayecto(t.id_trayecto)));
       this.toast.ok('Trayecto cancelado');
       this.actualizado.emit();
     } catch (err) {
