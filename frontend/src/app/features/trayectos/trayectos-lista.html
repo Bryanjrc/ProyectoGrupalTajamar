@@ -82,7 +82,7 @@
         <div class="tr-create-grid">
           <div class="tr-create-grid__left">
             <div class="field">
-              <label>Tipo de trayecto</label>
+              <label class="required-label">Tipo de trayecto</label>
               <div class="segmented tr-segmented">
                 @for (opcion of tipos.slice(1); track opcion.id) {
                   @if (opcion.id) {
@@ -95,7 +95,7 @@
             @if (tipo() === 'EVENTO') {
               <div class="field">
                 <label for="tr-evento">Evento asociado</label>
-                <select id="tr-evento" class="select" [ngModel]="eventoId()" (ngModelChange)="eventoId.set($event ? +$event : null)">
+                <select id="tr-evento" required class="select" [ngModel]="eventoId()" (ngModelChange)="eventoId.set($event ? +$event : null)">
                   <option [ngValue]="null">Selecciona un evento</option>
                   @for (e of eventos(); track e.id_evento) { <option [ngValue]="e.id_evento">{{ e.titulo }}</option> }
                 </select>
@@ -103,8 +103,8 @@
             }
 
             <div class="field">
-              <label>Modalidad</label>
-              <select class="select" [ngModel]="modalidad()" (ngModelChange)="modalidad.set($event)">
+              <label for="tr-modalidad">Modalidad</label>
+              <select id="tr-modalidad" required class="select" [ngModel]="modalidad()" (ngModelChange)="modalidad.set($event)">
                 <option value="SOLO_IDA">Solo ida</option>
                 <option value="SOLO_VUELTA">Solo vuelta</option>
                 <option value="IDA_Y_VUELTA">Ida y vuelta</option>
@@ -114,18 +114,18 @@
             <div class="form-grid">
               <div class="field">
                 <label for="tr-salida">{{ rutina() ? 'Hora habitual de salida' : 'Salida' }}</label>
-                <input id="tr-salida" class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : minimo()" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
+                <input id="tr-salida" required class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : minimo()" [ngModel]="salida()" (ngModelChange)="salida.set($event)" />
               </div>
               @if (modalidad() === 'IDA_Y_VUELTA') {
                 <div class="field">
                   <label for="tr-regreso">{{ rutina() ? 'Hora habitual de regreso' : 'Regreso' }}</label>
-                  <input id="tr-regreso" class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : salida() || minimo()" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />
+                  <input id="tr-regreso" required class="input" [type]="rutina() ? 'time' : 'datetime-local'" [attr.min]="rutina() ? null : salida() || minimo()" [ngModel]="regreso()" (ngModelChange)="regreso.set($event)" />
                   @if (rutina() && regreso() && regreso() < salida()) { <small>Regreso al día siguiente</small> }
                 </div>
               }
               <div class="field">
                 <label for="tr-plazas">Plazas totales</label>
-                <input id="tr-plazas" class="input" type="number" min="1" max="8" [ngModel]="plazas()" (ngModelChange)="plazas.set($event)" />
+                <input id="tr-plazas" required class="input" type="number" min="1" max="8" [ngModel]="plazas()" (ngModelChange)="plazas.set($event)" />
               </div>
               <div class="field">
                 <label>Gastos</label>

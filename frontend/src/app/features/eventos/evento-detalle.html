@@ -165,7 +165,7 @@
       <div class="modal__body">
         <div class="field">
           <label for="nombre-grupo">Nombre del grupo</label>
-          <input id="nombre-grupo" class="input" maxlength="100" placeholder="Ej. Los Depuradores" [ngModel]="nombreGrupo()" (ngModelChange)="nombreGrupo.set($event)" />
+          <input id="nombre-grupo" required class="input" maxlength="100" placeholder="Ej. Los Depuradores" [ngModel]="nombreGrupo()" (ngModelChange)="nombreGrupo.set($event)" />
         </div>
       </div>
       <footer class="modal__foot">

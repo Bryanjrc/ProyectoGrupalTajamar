@@ -1,6 +1,6 @@
 <div class="lp">
   <div class="lp__head">
-    <span class="field-label">{{ label() }}</span>
+    <span class="field-label required-label">{{ label() }}</span>
     @if (value()) {
       <button type="button" class="linklike small" (click)="limpiar()">Quitar</button>
     }
@@ -18,7 +18,8 @@
           [value]="v.direccion_texto"
           (change)="editarDireccion($any($event.target).value)"
           maxlength="200"
-          aria-label="Dirección seleccionada"
+          [attr.aria-label]="label()"
+          required
         />
         <span class="lp__coords">{{ v.latitud.toFixed(5) }}, {{ v.longitud.toFixed(5) }}</span>
       </div>
@@ -34,6 +35,8 @@
           class="input"
           type="text"
           [placeholder]="placeholder()"
+          [attr.aria-label]="label()"
+          aria-required="true"
           [value]="busqueda()"
           (input)="onBuscar($any($event.target).value)"
           (focus)="mostrarResultados.set(true)"
