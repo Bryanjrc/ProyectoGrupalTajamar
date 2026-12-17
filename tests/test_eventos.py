@@ -1,6 +1,5 @@
 """Pruebas de calendario, conferencias y hackathons."""
 
-from tests.conftest import registrar_usuario
 
 
 def _payload_evento(**overrides):

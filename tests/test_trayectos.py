@@ -3,7 +3,6 @@
 from sqlalchemy import select
 
 from app.db.models import EstadoParticipacion, PasajeroTrayecto, Ubicacion
-from tests.conftest import registrar_usuario
 
 TAJAMAR = {
     "direccion_texto": "Calle Pío Felipe, 12, 28038 Madrid",
@@ -73,6 +72,12 @@ def test_validaciones_creacion_y_trayecto_recurrente(client, usuario):
         _payload(dias_recurrencia=[1, 8]),
         _payload(dias_recurrencia=[1, 1]),
         _payload(modalidad="IDA_Y_VUELTA", fecha_hora_regreso=None),
+        _payload(modalidad="SOLO_IDA", fecha_hora_regreso="18:00"),
+        _payload(
+            modalidad="IDA_Y_VUELTA",
+            fecha_hora_salida="2099-12-20T08:00:00+01:00",
+            fecha_hora_regreso="2099-12-20T18:00:00",
+        ),
         _payload(
             modalidad="IDA_Y_VUELTA",
             fecha_hora_salida="2099-12-20T08:00:00",

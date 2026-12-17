@@ -6,7 +6,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 
 from app.api.v1.router import router as api_v1_router
@@ -82,12 +81,10 @@ app.include_router(api_v1_router, prefix=settings.api_v1_prefix)
 # contenerizado de un solo servicio (FastAPI + SPA) sin cambiar las rutas API.
 frontend_dir = (PROJECT_ROOT / settings.frontend_dist_dir).resolve()
 frontend_index = frontend_dir / "index.html"
-if frontend_index.is_file():
-    app.mount("/assets", StaticFiles(directory=str(frontend_dir / "assets")), name="angular-assets") if (frontend_dir / "assets").is_dir() else None
 
 
-@app.get("/", include_in_schema=False)
-def root() -> dict:
+@app.get("/", include_in_schema=False, response_model=None)
+def root() -> dict | FileResponse:
     if frontend_index.is_file():
         return FileResponse(frontend_index)
     return {
@@ -99,18 +96,23 @@ def root() -> dict:
 
 
 @app.get("/{full_path:path}", include_in_schema=False)
-async def angular_spa_fallback(full_path: str, request: Request):
+def angular_spa_fallback(full_path: str):
     """Fallback del router Angular para enlaces directos (ej. /eventos/42)."""
     if not frontend_index.is_file():
         return JSONResponse(status_code=404, content={"detail": "No encontrado"})
 
-    if full_path.startswith("api/") or full_path in {"docs", "openapi.json", "redoc"}:
+    prefijo = settings.api_v1_prefix.strip("/")
+    if full_path.partition("/")[0] in {"api", "docs", "openapi.json", "redoc"} or (
+        full_path == prefijo or full_path.startswith(f"{prefijo}/")
+    ):
         return JSONResponse(status_code=404, content={"detail": "No encontrado"})
 
     requested = (frontend_dir / full_path).resolve()
     if not requested.is_relative_to(frontend_dir):
         return JSONResponse(status_code=404, content={"detail": "No encontrado"})
-    if request.method == "GET" and requested.is_file():
+    if requested.is_file():
         return FileResponse(requested)
+    if requested.suffix or full_path.startswith(("assets/", "media/")):
+        return JSONResponse(status_code=404, content={"detail": "No encontrado"})
 
     return FileResponse(frontend_index)

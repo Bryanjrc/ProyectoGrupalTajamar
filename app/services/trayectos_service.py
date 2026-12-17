@@ -253,6 +253,8 @@ def _validar_creacion(datos: TrayectoCreate) -> tuple[datetime | time, datetime 
     if isinstance(salida, datetime) and salida.date() < date.today():
         raise BadRequestError("La fecha de salida no puede ser anterior a hoy.")
     if datos.tipo_trayecto == TipoTrayecto.RECURRENTE:
+        if salida.tzinfo or (regreso and regreso.tzinfo):
+            raise BadRequestError("Indica la hora habitual local sin zona horaria.")
         # Los clientes anteriores enviaban una fecha junto a la hora habitual.
         if isinstance(salida, datetime) and isinstance(regreso, datetime) and regreso <= salida:
             raise BadRequestError("La fecha de regreso debe ser posterior a la de salida.")
@@ -260,8 +262,6 @@ def _validar_creacion(datos: TrayectoCreate) -> tuple[datetime | time, datetime 
             salida = salida.time()
         if isinstance(regreso, datetime):
             regreso = regreso.time()
-        if salida.tzinfo or (regreso and regreso.tzinfo):
-            raise BadRequestError("Indica la hora habitual local sin zona horaria.")
         if any(dia < 1 or dia > 7 for dia in datos.dias_recurrencia):
             raise BadRequestError("Los días de recurrencia deben estar entre 1 (lunes) y 7 (domingo).")
     else:
@@ -275,6 +275,8 @@ def _validar_creacion(datos: TrayectoCreate) -> tuple[datetime | time, datetime 
 
     if datos.modalidad == Modalidad.IDA_Y_VUELTA and regreso is None:
         raise BadRequestError("La modalidad IDA_Y_VUELTA requiere fecha_hora_regreso.")
+    if datos.modalidad != Modalidad.IDA_Y_VUELTA and regreso is not None:
+        raise BadRequestError("Solo la modalidad IDA_Y_VUELTA admite una hora de regreso.")
     if isinstance(salida, time) and regreso == salida:
         raise BadRequestError("Las horas de salida y regreso deben ser distintas.")
     if isinstance(salida, datetime) and regreso is not None and regreso <= salida:

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     # Sincronización administrativa con la API externa de Tajamar
     external_api_base_url: str = "https://apicharlasalumnostajamartesting2026.azurewebsites.net"
     external_sync_username: str = ""
-    external_sync_password: str = ""
+    external_sync_password: str = Field(default="", repr=False)
     external_sync_enabled: bool = False
 
     # JWT propio de CampusFlow

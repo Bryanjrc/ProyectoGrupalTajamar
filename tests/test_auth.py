@@ -6,7 +6,6 @@ import time
 
 import httpx
 import jwt
-import pytest
 from sqlalchemy import select
 
 from app.core.config import settings

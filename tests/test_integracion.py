@@ -9,6 +9,20 @@ from app.db.models import Evento, GrupoHackathon, PasajeroTrayecto, Trayecto
 from app.services.comunes import bloqueo_actualizacion
 
 
+def test_frontend_distingue_rutas_de_recursos_y_api(client, tmp_path, monkeypatch):
+    from app import main
+
+    index = tmp_path / "index.html"
+    index.write_text("<app-root></app-root>", encoding="utf-8")
+    (tmp_path / "main.js").write_text("app()", encoding="utf-8")
+    monkeypatch.setattr(main, "frontend_dir", tmp_path)
+    monkeypatch.setattr(main, "frontend_index", index)
+    assert client.get("/eventos/42").text == "<app-root></app-root>"
+    assert client.get("/main.js").text == "app()"
+    for ruta in ("/antiguo.js", "/assets/ausente", "/api", "/api/v1/ausente"):
+        assert client.get(ruta).status_code == 404
+
+
 def _evento_hackathon():
     return {
         "titulo": "Hackathon CampusFlow",

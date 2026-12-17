@@ -141,9 +141,6 @@ def main() -> None:
         demo = asignaciones["alumno.demo@tajamar365.com"]
         conductor = asignaciones["conductor.demo@tajamar365.com"]
         pasajero = asignaciones["pasajero.demo@tajamar365.com"]
-        otro = asignaciones["otro.demo@tajamar365.com"]
-
-        db.flush()
         etiqueta_ciber = db.scalar(
             select(EtiquetaGrupo).where(EtiquetaGrupo.nombre_etiqueta == "Ciberseguridad")
         )

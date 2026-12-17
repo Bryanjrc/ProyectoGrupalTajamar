@@ -10,7 +10,6 @@ from app.core.security import decodificar_token
 from app.db.models import EstadoMiembro, EstadoParticipacion, MiembroGrupoHackathon, PasajeroTrayecto
 from app.db.session import SessionLocal
 from app.services import eventos_service, trayectos_service
-from tests.conftest import registrar_usuario
 
 
 def _sesion_de(user: dict):
