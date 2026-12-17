@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +28,24 @@ export class EventoDetalle {
   readonly evento = linkedSignal(() => this.inicial() ?? null);
   readonly modalGrupo = signal(false);
   readonly nombreGrupo = signal('');
+  readonly finalizado = signal(false);
+
+  constructor() {
+    effect((limpiar) => {
+      const evento = this.evento();
+      if (!evento) return;
+      const fin = Date.parse(evento.fecha_fin);
+      let temporizador: ReturnType<typeof setTimeout>;
+      const comprobar = () => {
+        const restante = fin - Date.now();
+        this.finalizado.set(restante <= 0);
+        // Evita superar el límite de setTimeout en eventos lejanos.
+        if (restante > 0) temporizador = setTimeout(comprobar, Math.min(restante, 86_400_000));
+      };
+      comprobar();
+      limpiar(() => clearTimeout(temporizador));
+    });
+  }
 
   readonly rango = computed(() => {
     const e = this.evento();

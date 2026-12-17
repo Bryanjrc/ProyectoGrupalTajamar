@@ -54,10 +54,13 @@
           }
           <div class="ed-info__item">
             <span class="ed-info__icon"><app-icon name="flag" [size]="18" /></span>
-            <span><small>Estado</small><strong>{{ e.estado }}</strong></span>
+            <span><small>Estado</small><strong>{{ finalizado() ? 'Finalizado' : e.estado }}</strong></span>
           </div>
         </section>
 
+        @if (finalizado()) {
+          <p role="status" class="muted">El evento ha finalizado. Las inscripciones están cerradas.</p>
+        }
         @if (e.tipo_evento === 'CONFERENCIA') {
           <section class="ed-panel">
             <div class="ed-panel__head">
@@ -69,7 +72,7 @@
                 <button type="button" class="btn btn--danger" [disabled]="actuando()" (click)="cancelarInscripcion()">
                   <app-icon name="x" [size]="16" /> Cancelar inscripción
                 </button>
-              } @else {
+              } @else if (!finalizado()) {
                 <button type="button" class="btn btn--primary" [disabled]="actuando()" (click)="inscribirse()">
                   @if (actuando()) { <span class="spinner"></span> } @else { <app-icon name="check" [size]="16" /> }
                   Inscribirme
@@ -97,9 +100,11 @@
                 <h2>Equipos participantes</h2>
                 <p class="muted small">Máximo 4 miembros por grupo</p>
               </div>
-              <button type="button" class="btn btn--accent" [disabled]="actuando()" (click)="abrirCrearGrupo()">
-                <app-icon name="plus" [size]="16" /> Crear grupo
-              </button>
+              @if (!finalizado()) {
+                <button type="button" class="btn btn--accent" [disabled]="actuando()" (click)="abrirCrearGrupo()">
+                  <app-icon name="plus" [size]="16" /> Crear grupo
+                </button>
+              }
             </div>
 
             @if (e.grupos.length) {
@@ -113,9 +118,9 @@
                       </div>
                       @if (g.es_miembro) {
                         <button type="button" class="btn btn--secondary btn--sm" [disabled]="actuando()" (click)="salirGrupo(g)">Salir</button>
-                      } @else if (!g.grupo_completo) {
+                      } @else if (!g.grupo_completo && !finalizado()) {
                         <button type="button" class="btn btn--primary btn--sm" [disabled]="actuando()" (click)="unirseGrupo(g)">Unirme</button>
-                      } @else {
+                      } @else if (g.grupo_completo) {
                         <span class="badge badge--red">Completo</span>
                       }
                     </header>
@@ -139,8 +144,8 @@
             } @else {
               <div class="empty small-empty">
                 <span class="empty__icon"><app-icon name="users" [size]="21" /></span>
-                <h3>No hay equipos todavía</h3>
-                <p>Crea el primer grupo para este hackathon.</p>
+                <h3>No hay equipos</h3>
+                @if (!finalizado()) { <p>Crea el primer grupo para este hackathon.</p> }
               </div>
             }
           </section>
@@ -150,7 +155,7 @@
   }
 </div>
 
-@if (modalGrupo()) {
+@if (modalGrupo() && !finalizado()) {
   <div class="modal-backdrop" role="presentation" (click)="modalGrupo.set(false)">
     <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
       <header class="modal__head">

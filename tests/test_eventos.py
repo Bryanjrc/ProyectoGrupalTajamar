@@ -1,5 +1,7 @@
 """Pruebas de calendario, conferencias y hackathons."""
 
+from datetime import datetime, timedelta
+from unittest.mock import patch
 
 
 def _payload_evento(**overrides):
@@ -18,6 +20,27 @@ def _payload_evento(**overrides):
 
 def _crear_evento(client, headers, **overrides):
     return client.post("/api/v1/eventos", json=_payload_evento(**overrides), headers=headers)
+
+
+def test_cierre_inscripciones_al_llegar_la_hora_fin(client, usuario):
+    autor = usuario("autor@tajamar365.com")["headers"]
+    otro = usuario("otro@tajamar365.com")["headers"]
+    charla = _crear_evento(client, autor).json()
+    hack = _crear_evento(client, autor, tipo_evento="HACKATHON").json()
+    inscripcion = f"/api/v1/eventos/{charla['id_evento']}/inscribirse"
+    grupos = f"/api/v1/eventos/{hack['id_evento']}/grupos"
+    fin = datetime.fromisoformat(charla["fecha_fin"])
+    with patch("app.services.eventos_service.datetime", wraps=datetime) as reloj:
+        reloj.now.return_value = fin - timedelta(seconds=1)
+        assert client.post(inscripcion, headers=autor).is_success
+        grupo = client.post(grupos, headers=autor, json={"nombre_grupo": "Equipo"}).json()
+        unirse = f"/api/v1/eventos/grupos/{grupo['id_grupo']}/unirse"
+        for instante in (fin, fin + timedelta(seconds=1)):
+            reloj.now.return_value = instante
+            for url, datos in [(inscripcion, None), (grupos, {"nombre_grupo": "Otro"}), (unirse, None)]:
+                respuesta = client.post(url, headers=otro, json=datos)
+                assert respuesta.status_code == 400
+                assert "finalizado" in respuesta.json()["detail"]
 
 
 def test_gestion_evento_propio(client, usuario):

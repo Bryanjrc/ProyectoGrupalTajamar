@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { EventosLista } from './eventos-lista';
 
 describe('Gestión de eventos', () => {
-  async function calendario(propio: boolean) {
+  async function calendario(propio: boolean, dia = '2099-04-04') {
     TestBed.configureTestingModule({
       imports: [EventosLista],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -14,10 +14,10 @@ describe('Gestión de eventos', () => {
     const http = TestBed.inject(HttpTestingController);
     const evento = {
       id_evento: 8, titulo: 'Charla', tipo_evento: 'CONFERENCIA', puede_gestionar: propio,
-      fecha_inicio: '2099-04-04T10:00:00', fecha_fin: '2099-04-04T12:00:00',
+      fecha_inicio: `${dia}T10:00:00`, fecha_fin: `${dia}T12:00:00`,
       id_etiqueta: 1, nombre_etiqueta: 'IA', estado: 'PROGRAMADO', asistentes: [], grupos: [],
     };
-    fixture.componentInstance.mes.set('2099-04');
+    fixture.componentInstance.mes.set(dia.slice(0, 7));
     http.expectOne('/api/v1/eventos').flush([evento]);
     http.expectOne('/api/v1/eventos/etiquetas').flush([{ id_etiqueta: 1, nombre_etiqueta: 'IA' }]);
     await fixture.whenStable();
@@ -28,6 +28,13 @@ describe('Gestión de eventos', () => {
     const { root } = await calendario(false);
     expect(root.querySelector('.ed-hero h1')?.textContent).toBe('Charla');
     expect(root.querySelector('.ed-actions')).toBeNull();
+    expect(root.textContent).toContain('Inscribirme');
+  });
+
+  it('cierra la inscripción aunque el evento siga marcado como programado', async () => {
+    const { root } = await calendario(false, '2020-04-04');
+    expect(root.textContent).toContain('Las inscripciones están cerradas');
+    expect(root.textContent).not.toContain('Inscribirme');
   });
 
   it('edita el título y actualiza la ficha sin recargar', async () => {

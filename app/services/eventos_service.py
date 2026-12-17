@@ -304,10 +304,17 @@ def obtener_evento(db: Session, sesion: TokenPayload, id_evento: int) -> EventoO
     return _evento_out(_cargar_evento(db, id_evento), sesion.id_cursos_tajamar)
 
 
+def _validar_plazo_inscripcion(evento: Evento) -> None:
+    # El calendario guarda la hora local del evento sin zona horaria.
+    if datetime.now() >= evento.fecha_fin:
+        raise BadRequestError("El evento ha finalizado. Las inscripciones están cerradas.")
+
+
 def inscribirse_conferencia(db: Session, sesion: TokenPayload, id_evento: int) -> EventoOut:
     evento = _bloquear_evento(db, id_evento)
     if evento.tipo_evento != TipoEvento.CONFERENCIA:
         raise BadRequestError("Solo es posible inscribirse directamente a una CONFERENCIA.")
+    _validar_plazo_inscripcion(evento)
     if evento.estado not in EstadoEvento.ABIERTOS:
         raise BadRequestError("El evento no está activo.")
 
@@ -360,6 +367,7 @@ def crear_grupo(
     evento = _bloquear_evento(db, id_evento)
     if evento.tipo_evento != TipoEvento.HACKATHON:
         raise BadRequestError("Solo se pueden crear grupos en un HACKATHON.")
+    _validar_plazo_inscripcion(evento)
     if evento.estado not in EstadoEvento.ABIERTOS:
         raise BadRequestError("El hackathon no está activo.")
 
@@ -407,6 +415,7 @@ def unirse_grupo(db: Session, sesion: TokenPayload, id_grupo: int) -> GrupoHacka
 
     if grupo.evento.tipo_evento != TipoEvento.HACKATHON:
         raise BadRequestError("El grupo no pertenece a un HACKATHON.")
+    _validar_plazo_inscripcion(grupo.evento)
     if grupo.evento.estado not in EstadoEvento.ABIERTOS:
         raise ConflictError("El hackathon ya no está activo.")
 
