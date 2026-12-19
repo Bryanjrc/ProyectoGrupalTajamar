@@ -32,6 +32,39 @@ nav a.active { background:var(--brand); color:white; }
 small { display: block; color: var(--muted); font-weight: 400; overflow-wrap: anywhere; margin-top: 3px; }
 .dropdown :is(a,button):hover { background: var(--surface-3); }
 .logout { color: var(--red); }
+.tema-navideno {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.tema-navideno:hover { background: #e6e9e7; color: var(--brand); }
+.tema-navideno[aria-pressed="true"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+  box-shadow: 0 0 0 3px #0d6e4e22;
+}
+.tema-navideno[aria-pressed="true"] app-icon { animation: girar 9s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+app-guirnalda {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -25px;
+  height: 30px;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tema-navideno[aria-pressed="true"] app-icon { animation: none; }
+}
+
 .toasts { position: fixed; bottom: 20px; right: 16px; z-index: 3000; display: grid; gap: 8px; }
 .toast { background: var(--ink); color: white; padding: 14px; border-radius: 14px; max-width: min(360px,100vw - 32px); box-shadow: var(--shadow); font-size: 14px; }
 .toast.error { background: #9c2937; }
@@ -49,6 +82,7 @@ small { display: block; color: var(--muted); font-weight: 400; overflow-wrap: an
   nav { order: 3; width: 100%; height: 40px; justify-content:center; gap: 4px; }
   nav a { font-size: 13px; gap: 5px; }
   .actions { gap: 10px; }
+  .tema-navideno { width: 32px; height: 32px; }
   .course { padding-right: 10px; }
   .user > app-icon { display: none; }
   .dropdown { z-index: 1; }
