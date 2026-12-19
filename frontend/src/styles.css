@@ -854,3 +854,39 @@ code, time { font: 400 12px/1.5 var(--mono); }
     padding: 0 18px 18px;
   }
 }
+
+/* --------------------------- Modo navideño --------------------------- */
+html.navidad {
+  background: var(--bg);
+}
+
+html.navidad body {
+  background: transparent;
+}
+
+html.navidad .card {
+  position: relative;
+  border-top-color: #d8c48a;
+}
+
+html.navidad .card::after {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 3px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(90deg, var(--brand), #d9a441 55%, #ba1a1a);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+html.navidad .page-header h1::after {
+  content: "";
+  display: inline-block;
+  width: 0.62em;
+  height: 0.83em;
+  margin-left: 0.35em;
+  vertical-align: -0.08em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 160'%3E%3Crect x='53' y='136' width='14' height='18' rx='3' fill='%238a4d22'/%3E%3Cpath d='M60 24 L82 58 Q85 62 79 62 H41 Q35 62 38 58 Z' fill='%230d6e4e'/%3E%3Cpath d='M60 50 L93 98 Q96 104 89 104 H31 Q24 104 27 98 Z' fill='%230b6646'/%3E%3Cpath d='M60 82 L103 140 Q107 148 98 148 H22 Q13 148 17 140 Z' fill='%2300543a'/%3E%3Cpath d='M60 2 L65 12 L76 14 L68 22 L70 33 L60 28 L50 33 L52 22 L44 14 L55 12 Z' fill='%23ffd27a' stroke='%23d9a441' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='56' r='4.5' fill='%23d63636'/%3E%3Ccircle cx='72' cy='70' r='4' fill='%23ffd27a'/%3E%3Ccircle cx='44' cy='90' r='5' fill='%23ffd27a'/%3E%3Ccircle cx='78' cy='92' r='4.5' fill='%23d63636'/%3E%3Ccircle cx='34' cy='126' r='5' fill='%23d63636'/%3E%3Ccircle cx='86' cy='124' r='5' fill='%23ffd27a'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+

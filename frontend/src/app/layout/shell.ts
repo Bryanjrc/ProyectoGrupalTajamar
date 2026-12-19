@@ -4,12 +4,14 @@ import { AuthService } from '../core/auth.service';
 import { FotoPerfilService } from '../core/foto-perfil.service';
 import { iniciales } from '../core/format';
 import { ToastService } from '../core/toast.service';
+import { TemaNavidenoService } from '../core/tema-navideno.service';
 import { Icon } from '../shared/icon';
+import { Guirnalda } from '../shared/navidad/guirnalda';
 
 @Component({
   selector: 'app-shell',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Guirnalda],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })
@@ -17,6 +19,7 @@ export class Shell {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly toast = inject(ToastService);
+  readonly tema = inject(TemaNavidenoService);
 
   readonly menu = signal<'curso' | 'usuario' | null>(null);
 
